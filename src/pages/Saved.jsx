@@ -7,6 +7,8 @@ import { isEmailVerified } from "../lib/auth.js";
 import { unsaveListing, getSavedListingIds } from "../lib/savedListings.js";
 import VerifyEmailModal from "../components/VerifyEmailModal.jsx";
 import Spinner from "../components/Spinner.jsx";
+import Loading from "../components/Loading.jsx";
+import ActionButton from "../components/ActionButton.jsx";
 
 function initials(name) {
   const parts = name.trim().split(" ");
@@ -120,7 +122,7 @@ function Saved() {
         <div className="body">
           {checked && currentUser === null && <div className="empty">Sign in to see your saved listings.</div>}
 
-          {loading && <div className="empty">Loading your saved listings...</div>}
+          {loading && <Loading label="Loading your saved listings..." />}
 
           {!loading && currentUser !== null && savedPeople.length === 0 && (
             <div className="empty">
@@ -151,7 +153,7 @@ function Saved() {
                   <p className="meta">{p.institution}</p>
                   <p className="match-note">Offers: {p.offers.join(", ") || "nothing listed"}</p>
                   <p className="match-note">Needs: {p.needs.join(", ") || "nothing listed"}</p>
-                  <button className="btn btn-navy" onClick={() => openModal(p)}>Propose trade</button>
+                  <ActionButton className="btn btn-navy" onClick={() => openModal(p)}>Propose trade</ActionButton>
                 </div>
               ))}
             </div>

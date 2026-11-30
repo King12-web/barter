@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { resendVerificationEmail } from "../lib/auth.js";
+import ActionButton from "./ActionButton.jsx";
 
 /* ============================================================
    ONE shared modal for "you need to verify your email first" —
@@ -55,9 +56,7 @@ function VerifyEmailModal({ open, currentUser, onClose }) {
           </p>
         )}
 
-        <button className="btn btn-navy" onClick={handleResend} disabled={resending}>
-          {resending ? "Sending..." : "Resend verification email"}
-        </button>
+        <ActionButton className="btn btn-navy" onClick={handleResend} busy={resending} busyText="Sending...">Resend verification email</ActionButton>
         <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
           onClick={onClose}>Close</button>
       </div>

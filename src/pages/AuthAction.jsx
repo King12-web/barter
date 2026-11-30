@@ -4,6 +4,8 @@ import {
   applyActionCode, checkActionCode, confirmPasswordReset,
 } from "firebase/auth";
 import { auth } from "../firebase.js";
+import Loading from "../components/Loading.jsx";
+import ActionButton from "../components/ActionButton.jsx";
 
 function AuthAction() {
   useEffect(() => { document.title = "Verify | Campus Barter"; }, []);
@@ -82,7 +84,7 @@ function AuthAction() {
         <div className="form-card" style={{ textAlign: "center" }}>
 
           {status === "loading" && (
-            <p className="hint">Checking your link...</p>
+            <Loading label="Checking your link..." />
           )}
 
           {status === "verified" && (
@@ -122,9 +124,7 @@ function AuthAction() {
 
               {resetError && <p className="error" style={{ display: "block" }}>{resetError}</p>}
 
-              <button className="btn btn-navy" onClick={handleResetSubmit} disabled={submitting}>
-                {submitting ? "Saving..." : "Save new password"}
-              </button>
+              <ActionButton className="btn btn-navy" onClick={handleResetSubmit} busy={submitting} busyText="Saving...">Save new password</ActionButton>
             </>
           )}
 

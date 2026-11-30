@@ -9,6 +9,9 @@ import { logActivity } from "../lib/activity.js";
 import { uploadAvatar } from "../lib/upload.js";
 import GuidelinesModal from "../components/GuidelinesModal.jsx";
 import SuggestionModal from "../components/SuggestionModal.jsx";
+import ActionButton from "../components/ActionButton.jsx";
+import Loading from "../components/Loading.jsx";
+import { useSupportUnread } from "../lib/useSupportUnread.js";
 
 function initials(name) {
   const parts = name.trim().split(" ");
@@ -38,6 +41,7 @@ function Profile() {
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const [suggestionOpen, setSuggestionOpen] = useState(false);
+  const supportUnread = useSupportUnread(currentUser?.uid);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
 
@@ -132,8 +136,8 @@ function Profile() {
   }
 
   async function confirmSignOut() {
-    setSignOutConfirmOpen(false);
     await signOutUser();
+    setSignOutConfirmOpen(false);
     localStorage.removeItem("currentUser");
     navigate("/");
   }
@@ -153,7 +157,7 @@ function Profile() {
         <div className="page-spacer"></div>
 
         <div className="body">
-          {!checked && <div className="empty">Loading your profile...</div>}
+          {!checked && <Loading label="Loading your profile..." />}
 
           {checked && currentUser === null && (
             <div className="empty">
@@ -178,7 +182,7 @@ function Profile() {
                   </div>
                   <input type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: "none" }} disabled={uploadingPhoto} />
                 </label>
-                {uploadingPhoto && <p className="hint" style={{ marginTop: "8px" }}>Uploading photo...</p>}
+                {uploadingPhoto && <p className="hint" role="status" style={{ marginTop: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Spinner /> Uploading photo...</p>}
                 {photoError && <p className="error" style={{ display: "block", marginTop: "6px" }}>{photoError}</p>}
                 <p className="profile-name">{currentUser.name}</p>
                 <p className="profile-meta">{currentUser.institution} &middot; {currentUser.email}</p>
@@ -230,6 +234,16 @@ function Profile() {
                 </button>
               </div>
 
+              <Link className="btn btn-outline" to="/support" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", textDecoration: "none", marginTop: "10px" }}>
+                Help &amp; support
+                {supportUnread && <span className="status st-pending">New reply</span>}
+              </Link>
+              {currentUser.isAdmin === true && (
+                <Link className="btn btn-outline" to="/admin" style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: "10px" }}>
+                  Open admin area
+                </Link>
+              )}
+
               <button className="btn btn-danger-outline" onClick={requestSignOut}>
                 <svg className="icon sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
                 Sign out
@@ -248,7 +262,7 @@ function Profile() {
               <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: 1.6, marginBottom: "18px" }}>
                 You'll need to sign in again to see your matches and trades.
               </p>
-              <button className="btn btn-navy" onClick={confirmSignOut}>Yes, sign out</button>
+              <ActionButton className="btn btn-navy" onClick={confirmSignOut} busyText="Signing out...">Yes, sign out</ActionButton>
               <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
                 onClick={() => setSignOutConfirmOpen(false)}>Cancel</button>
             </div>

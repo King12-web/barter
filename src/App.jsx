@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import RequireAuth from "./components/RequireAuth.jsx";
+import Spinner from "./components/Spinner.jsx";
 
 const Landing = lazy(() => import("./pages/Landing.jsx"));
 const Join = lazy(() => import("./pages/Join.jsx"));
@@ -14,13 +15,20 @@ const Notifications = lazy(() => import("./pages/Notifications.jsx"));
 const AuthAction = lazy(() => import("./pages/AuthAction.jsx"));
 const Terms = lazy(() => import("./pages/Terms.jsx"));
 const Privacy = lazy(() => import("./pages/Privacy.jsx"));
-const Admin = lazy(() => import("./pages/Admin.jsx"));
+const Support = lazy(() => import("./pages/Support.jsx"));
+const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
+const AdminOverview = lazy(() => import("./pages/admin/Overview.jsx"));
+const AdminUsers = lazy(() => import("./pages/admin/Users.jsx"));
+const AdminReports = lazy(() => import("./pages/admin/Reports.jsx"));
+const AdminInbox = lazy(() => import("./pages/admin/Inbox.jsx"));
+const AdminSuggestions = lazy(() => import("./pages/admin/Suggestions.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 const Saved = lazy(() => import("./pages/Saved.jsx"));
 
 function PageLoading() {
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--soft)" }}>
+    <div role="status" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", gap: "12px", alignItems: "center", justifyContent: "center", background: "var(--soft)" }}>
+      <Spinner size={34} color="var(--blue)" />
       <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: "14px", fontWeight: 700, color: "var(--navy)" }}>
         Loading...
       </p>
@@ -49,7 +57,17 @@ function App() {
           <Route path="/trades" element={<RequireAuth><Trades /></RequireAuth>} />
           <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
           <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
-          <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
+          <Route path="/support" element={<RequireAuth><Support /></RequireAuth>} />
+
+          {/* Admin area. AdminLayout checks isAdmin; the real protection
+              is in the Firestore rules. */}
+          <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
+            <Route index element={<AdminOverview />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="reports" element={<AdminReports />} />
+            <Route path="support" element={<AdminInbox />} />
+            <Route path="suggestions" element={<AdminSuggestions />} />
+          </Route>
 
           <Route path="/auth-action" element={<AuthAction />} />
           <Route path="/terms" element={<Terms />} />

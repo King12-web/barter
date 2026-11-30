@@ -1,5 +1,6 @@
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase.js";
+import { suspensionState } from "./safe.js";
 
 /* ============================================================
    Is the signed-in user suspended right now? Read fresh from
@@ -15,10 +16,7 @@ export async function getMySuspension() {
   if (auth.currentUser === null) return null;
   try {
     const snap = await getDoc(doc(db, "profiles", auth.currentUser.uid));
-    const data = snap.data();
-    const until = data?.suspendedUntil?.toDate();
-    if (!until || until <= new Date()) return null;
-    return { until, reason: data.suspensionReason || "" };
+    return suspensionState(snap.data());
   } catch (error) {
     console.error("Suspension check failed:", error);
     return null;

@@ -10,6 +10,8 @@ import SuspendedModal from "../components/SuspendedModal.jsx";
 import { getMySuspension } from "../lib/suspension.js";
 import Spinner from "../components/Spinner.jsx";
 import { isMatch, overlap } from "../lib/matcher.js";
+import Loading from "../components/Loading.jsx";
+import ActionButton from "../components/ActionButton.jsx";
 
 function initials(name) {
   const parts = name.trim().split(" ");
@@ -153,7 +155,7 @@ function Matches() {
                 <button className={"chip" + (scope === "all" ? " on" : "")} onClick={() => setScope("all")}>All campuses</button>
               </div>
 
-              {loading && <div className="empty">Loading your matches...</div>}
+              {loading && <Loading label="Finding your matches..." />}
 
               {!loading && matches.length === 0 && (
                 <div className="empty">
@@ -185,7 +187,7 @@ function Matches() {
                         </div>
                         <p className="match-note">Your <b className="o">{youGive[0]}</b> for their <b className="n">{youGet[0]}</b></p>
                         <p className="meta">{m.institution}</p>
-                        <button className="btn btn-navy" onClick={() => openModal(m)}>Propose trade</button>
+                        <ActionButton className="btn btn-navy" onClick={() => openModal(m)}>Propose trade</ActionButton>
                       </div>
                     );
                   })}

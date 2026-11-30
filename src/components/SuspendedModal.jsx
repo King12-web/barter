@@ -1,9 +1,9 @@
+import { Link } from "react-router-dom";
+
 /* Shown instead of the propose/accept action while an account is
    suspended. `suspension` comes from getMySuspension(). */
 function SuspendedModal({ suspension, onClose }) {
   if (suspension === null) return null;
-
-  const until = suspension.until.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <div style={{ display: "flex", position: "fixed", inset: 0, background: "rgba(4,56,115,0.45)", zIndex: 300, alignItems: "center", justifyContent: "center", padding: "20px" }}>
@@ -13,11 +13,12 @@ function SuspendedModal({ suspension, onClose }) {
         </div>
         <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "16px", fontWeight: 800, marginBottom: "8px" }}>Account suspended</p>
         <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: 1.6, marginBottom: "16px" }}>
-          You can't propose or accept trades until {until}.
+          You can't propose or accept trades until {suspension.label}.
           {suspension.reason && <> Reason: {suspension.reason}.</>}
-          {" "}Contact admin@campusbarter.online if you think this is a mistake.
+          {" "}You can appeal if you think this is a mistake.
         </p>
-        <button className="btn btn-navy" onClick={onClose}>Close</button>
+        <Link className="btn btn-navy" to="/support?type=appeal" style={{ display: "block", textDecoration: "none" }}>Appeal this decision</Link>
+        <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }} onClick={onClose}>Close</button>
       </div>
     </div>
   );

@@ -1,12 +1,6 @@
 import { useState } from "react";
-import { submitReport } from "../lib/reports.js";
-
-const REASONS = [
-  { value: "didnt-deliver", label: "Didn't deliver their side" },
-  { value: "poor-communication", label: "Poor communication" },
-  { value: "inappropriate", label: "Inappropriate behavior" },
-  { value: "other", label: "Other" },
-];
+import { submitReport, REASONS } from "../lib/reports.js";
+import ActionButton from "./ActionButton.jsx";
 
 function ReportModal({ open, trade, reporterUid, onClose }) {
   const [reason, setReason] = useState(REASONS[0].value);
@@ -77,9 +71,7 @@ function ReportModal({ open, trade, reporterUid, onClose }) {
             />
             {error && <p className="error" style={{ display: "block", marginBottom: "8px" }}>{error}</p>}
 
-            <button className="btn btn-navy" onClick={handleSubmit} disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit report"}
-            </button>
+            <ActionButton className="btn btn-navy" onClick={handleSubmit} busy={submitting} busyText="Submitting...">Submit report</ActionButton>
             <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
               onClick={handleClose}>Cancel</button>
           </>

@@ -7,7 +7,7 @@ import { auth } from "../firebase.js";
    it's ready, this waits for the FIRST auth state Firebase reports
    (whether that's a real user or null), so a reload doesn't race
    against our own fetch calls. */
-function waitForUser() {
+export function waitForUser() {
   return new Promise((resolve) => {
     if (auth.currentUser) {
       resolve(auth.currentUser);

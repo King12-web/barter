@@ -9,6 +9,9 @@ import VerifyEmailModal from "../components/VerifyEmailModal.jsx";
 import SuspendedModal from "../components/SuspendedModal.jsx";
 import { getMySuspension } from "../lib/suspension.js";
 import ReportModal from "../components/ReportModal.jsx";
+import Loading from "../components/Loading.jsx";
+import ActionButton from "../components/ActionButton.jsx";
+import Spinner from "../components/Spinner.jsx";
 
 function initials(name) {
   const parts = name.trim().split(" ");
@@ -91,8 +94,8 @@ function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, o
       {trade.status === "pending" && (
         iAmReceiver ? (
           <div className="btn-row">
-            <button className="btn btn-green" onClick={() => onAccept(trade.id)}>Accept</button>
-            <button className="btn btn-danger-outline" onClick={() => onDecline(trade.id)}>Decline</button>
+            <ActionButton className="btn btn-green" onClick={() => onAccept(trade.id)}>Accept</ActionButton>
+            <ActionButton className="btn btn-danger-outline" onClick={() => onDecline(trade.id)}>Decline</ActionButton>
           </div>
         ) : (
           <p className="trade-sub" style={{ textAlign: "center", marginTop: "4px" }}>Waiting for {theirName} to respond.</p>
@@ -102,7 +105,7 @@ function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, o
       {trade.status === "accepted" && (
         <>
           {contact === undefined && (
-            <p className="trade-sub" style={{ textAlign: "center" }}>Loading contact details...</p>
+            <p className="trade-sub" role="status" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Spinner /> Loading contact details...</p>
           )}
           {contact !== undefined && !contact?.whatsapp && (
             <>
@@ -116,7 +119,7 @@ function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, o
               Chat on WhatsApp
             </a>
           )}
-          <button className="btn btn-outline" onClick={() => onComplete(trade.id)}>Mark completed</button>
+          <ActionButton className="btn btn-outline" onClick={() => onComplete(trade.id)}>Mark completed</ActionButton>
           <button
             onClick={() => onReport(trade)}
             style={{ display: "block", width: "100%", background: "none", border: "none", color: "var(--muted)", fontSize: "11.5px", textDecoration: "underline", padding: "8px 0 0", cursor: "pointer", textAlign: "center" }}
@@ -133,7 +136,7 @@ function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, o
           <>
             <p className="rated-note">How was the swap with {theirName}?</p>
             <StarRow tradeId={trade.id} selected={pendingStar || 0} onPick={onPickStar} />
-            <button className="btn btn-navy" onClick={() => onRate(trade.id, role)}>Submit rating</button>
+            <ActionButton className="btn btn-navy" onClick={() => onRate(trade.id, role)}>Submit rating</ActionButton>
           </>
         )
       )}
@@ -146,6 +149,7 @@ function Trades() {
   const [currentUser, setCurrentUser] = useState(null);
   const [checked, setChecked] = useState(false);
   const [allTrades, setAllTrades] = useState([]);
+  const [tradesLoading, setTradesLoading] = useState(true);
   const [tab, setTab] = useState("active");
   const [pendingStars, setPendingStars] = useState({});
   const [contacts, setContacts] = useState({});
@@ -164,10 +168,11 @@ function Trades() {
 
   function loadTrades() {
     if (currentUser === null) return;
-    getMyTrades(currentUser.uid).then((result) => {
-      setAllTrades(result.ok ? result.data : []);
-    });
     recalcMyRating();
+    return getMyTrades(currentUser.uid).then((result) => {
+      setAllTrades(result.ok ? result.data : []);
+      setTradesLoading(false);
+    });
   }
 
   useEffect(() => {
@@ -227,14 +232,14 @@ function Trades() {
       setSuspension(activeSuspension);
       return;
     }
-    acceptTrade(id).then((r) => { showToast(r.ok ? "Trade accepted" : r.message); loadTrades(); });
+    await acceptTrade(id).then((r) => { showToast(r.ok ? "Trade accepted" : r.message); return loadTrades(); });
   }
 
   function handleDecline(id) {
-    declineTrade(id).then((r) => { showToast(r.ok ? "Trade declined" : r.message); loadTrades(); });
+    return declineTrade(id).then((r) => { showToast(r.ok ? "Trade declined" : r.message); return loadTrades(); });
   }
   function handleComplete(id) {
-    completeTrade(id).then((r) => { showToast(r.ok ? "Marked completed. Rate your trade partner!" : r.message); loadTrades(); });
+    return completeTrade(id).then((r) => { showToast(r.ok ? "Marked completed. Rate your trade partner!" : r.message); return loadTrades(); });
   }
   function handlePickStar(tradeId, value) {
     setPendingStars((prev) => ({ ...prev, [tradeId]: value }));
@@ -242,7 +247,7 @@ function Trades() {
   function handleRate(tradeId, role) {
     const stars = pendingStars[tradeId];
     if (!stars) { showToast("Pick a star rating first"); return; }
-    rateTrade(tradeId, role, stars).then((r) => { showToast(r.ok ? "Thanks for rating!" : r.message); loadTrades(); });
+    return rateTrade(tradeId, role, stars).then((r) => { showToast(r.ok ? "Thanks for rating!" : r.message); return loadTrades(); });
   }
 
   const filtered = allTrades.filter((t) =>
@@ -275,7 +280,9 @@ function Trades() {
                 <div className={"tab" + (tab === "completed" ? " active" : "")} onClick={() => setTab("completed")}>Completed</div>
               </div>
 
-              {filtered.length === 0 ? (
+              {tradesLoading ? (
+                <Loading label="Loading your trades..." />
+              ) : filtered.length === 0 ? (
                 <div className="empty">
                   <svg className="icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
                   <p>{tab === "active" ? "No active trades. Propose a swap from the board to get started." : "No completed trades yet."}</p>

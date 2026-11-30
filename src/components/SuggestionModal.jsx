@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { submitSuggestion } from "../lib/suggestions.js";
+import ActionButton from "./ActionButton.jsx";
 
 function SuggestionModal({ open, currentUser, onClose }) {
   const [text, setText] = useState("");
@@ -60,9 +61,7 @@ function SuggestionModal({ open, currentUser, onClose }) {
             />
             {error && <p className="error" style={{ display: "block", marginBottom: "8px" }}>{error}</p>}
 
-            <button className="btn btn-navy" onClick={handleSubmit} disabled={submitting}>
-              {submitting ? "Sending..." : "Send suggestion"}
-            </button>
+            <ActionButton className="btn btn-navy" onClick={handleSubmit} busy={submitting} busyText="Sending...">Send suggestion</ActionButton>
             <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
               onClick={handleClose}>Cancel</button>
           </>

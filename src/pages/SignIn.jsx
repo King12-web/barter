@@ -14,6 +14,7 @@ function SignIn() {
   const [emailError, setEmailError] = useState(false);
   const [passError, setPassError] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [btnText, setBtnText] = useState("Sign in");
 
   /* Notice is split into a bold LEAD phrase + a plain-text rest,
@@ -81,7 +82,10 @@ function SignIn() {
       return;
     }
 
+    if (resetting) return;
+    setResetting(true);
     const result = await resetPassword(emailValue);
+    setResetting(false);
     if (result.ok) {
       setNoticeLead("Reset email sent to " + emailValue + ".");
       setNoticeRest("Check your inbox (and spam folder), follow the link, then come back and sign in.");
@@ -133,7 +137,7 @@ function SignIn() {
           </div>
           {passError && <p className="error">Enter your password.</p>}
 
-          <a className="forgot" href="#" onClick={(e) => { e.preventDefault(); handleForgotPassword(); }}>Forgot password?</a>
+          <a className="forgot" href="#" onClick={(e) => { e.preventDefault(); handleForgotPassword(); }}>{resetting ? <><Spinner /> Sending reset email...</> : "Forgot password?"}</a>
 
           <button className="btn btn-navy" onClick={handleSignIn} disabled={loading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
             {loading && <Spinner />}

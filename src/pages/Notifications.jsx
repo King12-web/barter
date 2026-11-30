@@ -3,6 +3,10 @@ import { Link } from "react-router-dom";
 import AppNav from "../components/AppNav.jsx";
 import { getMyTrades } from "../lib/trades.js";
 import { getMyActivity } from "../lib/activity.js";
+import Loading from "../components/Loading.jsx";
+import { getProfile } from "../lib/db.js";
+import { suspensionState, text } from "../lib/safe.js";
+import { useSupportUnread } from "../lib/useSupportUnread.js";
 
 const ICONS = {
   match: <svg className="icon" style={{ width: "16px", height: "16px" }} viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>,
@@ -72,6 +76,8 @@ function Notifications() {
   const [currentUser, setCurrentUser] = useState(null);
   const [checked, setChecked] = useState(false);
   const [entries, setEntries] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const supportUnread = useSupportUnread(currentUser?.uid);
 
   useEffect(() => {
     const stored = localStorage.getItem("currentUser");
@@ -81,6 +87,8 @@ function Notifications() {
     }
     const user = JSON.parse(stored);
     setCurrentUser(user);
+
+    getProfile(user.uid).then((result) => setProfile(result.ok ? result.data : null));
 
     Promise.all([getMyTrades(user.uid), getMyActivity(user.uid)]).then(([tradesResult, activityResult]) => {
       const trades = tradesResult.ok ? tradesResult.data : [];
@@ -104,6 +112,8 @@ function Notifications() {
   }, []);
 
   let lastGroup = null;
+  const suspension = suspensionState(profile);
+  const warned = Boolean(profile?.warnedAt);
 
   return (
     <div className="dash-shell">
@@ -120,13 +130,34 @@ function Notifications() {
         <div className="page-spacer"></div>
 
         <div className="body">
-          {!checked && <div className="empty">Loading...</div>}
+          {!checked && <Loading label="Loading your notifications..." />}
+
+          {(suspension || warned) && (
+            <div className="card">
+              <p style={{ fontWeight: 800, marginBottom: "6px", color: "#9A4308" }}>
+                {suspension ? "Account suspended until " + suspension.label : "You have a warning"}
+              </p>
+              <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: 1.6, marginBottom: "12px" }}>
+                {suspension ? suspension.reason || "No reason given." : text(profile.warningReason, "No reason given.")}
+              </p>
+              <Link className="btn btn-navy" to="/support?type=appeal" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+                Appeal this decision
+              </Link>
+            </div>
+          )}
+
+          {supportUnread && (
+            <Link className="notif" to="/support">
+              <div className="notif-icon ni-yellow">{ICONS.match}</div>
+              <div><p><b>Support</b> sent you a reply.</p><p className="when">Open Help &amp; support</p></div>
+            </Link>
+          )}
 
           {checked && currentUser === null && (
             <div className="empty">Sign in to see your notifications.</div>
           )}
 
-          {checked && currentUser !== null && entries.length === 0 && (
+          {checked && currentUser !== null && entries.length === 0 && !supportUnread && !suspension && !warned && (
             <div className="empty">
               <svg className="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
               <p>Nothing here yet. Propose a trade to get things moving.</p>

@@ -10,6 +10,9 @@ import { getProfilesByInstitution, getAllProfiles } from "../lib/db.js";
 import { proposeTrade, recalcMyRating } from "../lib/trades.js";
 import { isMatch, overlap } from "../lib/matcher.js";
 import { saveListing, unsaveListing, getSavedListingIds } from "../lib/savedListings.js";
+import Loading from "../components/Loading.jsx";
+import { useSupportUnread } from "../lib/useSupportUnread.js";
+import ActionButton from "../components/ActionButton.jsx";
 
 const IN_PERSON = [
   "laptop repair", "phone repair", "haircut", "barbing",
@@ -49,6 +52,7 @@ function Dashboard() {
   const [verifyPromptOpen, setVerifyPromptOpen] = useState(false);
   const [suspension, setSuspension] = useState(null);
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
+  const supportUnread = useSupportUnread(currentUser?.uid);
 
   /* ---- propose modal state ---- */
   const [proposeTarget, setProposeTarget] = useState(null);
@@ -138,8 +142,8 @@ function Dashboard() {
   }
 
   async function confirmSignOut() {
-    setSignOutConfirmOpen(false);
     await signOutUser();
+    setSignOutConfirmOpen(false);
     localStorage.removeItem("currentUser");
     navigate("/");
   }
@@ -289,7 +293,8 @@ function Dashboard() {
                 <svg className="icon" style={{ width: "17px", height: "17px" }} viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
               </button>
 
-              <button className="iconbtn" aria-label="Notifications" onClick={() => navigate("/notifications")}>
+              <button className="iconbtn" aria-label={supportUnread ? "Notifications, new reply from support" : "Notifications"} onClick={() => navigate("/notifications")} style={{ position: "relative" }}>
+                {supportUnread && <span style={{ position: "absolute", top: "4px", right: "4px", width: "9px", height: "9px", borderRadius: "50%", background: "#F97316" }}></span>}
                 <svg className="icon" style={{ width: "17px", height: "17px" }} viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
               </button>
 
@@ -360,15 +365,7 @@ function Dashboard() {
             )}
           </div>
 
-          {!dataLoaded && (
-            <>
-              <p className="section-title">Loading the board...</p>
-              <div className="empty">
-                <svg className="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
-                <p>Fetching students from your campus...</p>
-              </div>
-            </>
-          )}
+          {!dataLoaded && <Loading label="Fetching students from your campus..." />}
 
           {dataLoaded && heroMatch && (
             <>
@@ -396,7 +393,7 @@ function Dashboard() {
                 <p className="match-note">
                   Your <b className="o">{overlap(currentUser.offers, heroMatch.needs)[0]}</b> for their <b className="n">{overlap(heroMatch.offers, currentUser.needs)[0]}</b>
                 </p>
-                <button className="btn btn-navy" onClick={() => openProposeModal(heroMatch)}>Propose trade</button>
+                <ActionButton className="btn btn-navy" onClick={() => openProposeModal(heroMatch)}>Propose trade</ActionButton>
               </div>
             </>
           )}
@@ -442,7 +439,7 @@ function Dashboard() {
                         <div className="skill-panel o"><p className="skill-panel-label">OFFERS</p><p className="skill-panel-list">{v.shownOffers.join(", ")}</p></div>
                         <div className="skill-panel n"><p className="skill-panel-label">NEEDS</p><p className="skill-panel-list">{v.person.needs.length > 0 ? v.person.needs.join(", ") : "nothing listed"}</p></div>
                       </div>
-                      <button className="btn btn-blue" onClick={() => openProposeModal(v.person)}>Propose swap</button>
+                      <ActionButton className="btn btn-blue" onClick={() => openProposeModal(v.person)}>Propose swap</ActionButton>
                     </div>
                   );
                 })}
@@ -516,7 +513,7 @@ function Dashboard() {
               <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: 1.6, marginBottom: "18px" }}>
                 You'll need to sign in again to see your matches and trades.
               </p>
-              <button className="btn btn-navy" onClick={confirmSignOut}>Yes, sign out</button>
+              <ActionButton className="btn btn-navy" onClick={confirmSignOut} busyText="Signing out...">Yes, sign out</ActionButton>
               <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
                 onClick={() => setSignOutConfirmOpen(false)}>Cancel</button>
             </div>

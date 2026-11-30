@@ -1,0 +1,75 @@
+/* Support chat: shared by the student page and the admin inbox. */
+.chat { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--card); }
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--soft);
+}
+.chat-note { margin: auto; max-width: 300px; text-align: center; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.chat-bubble {
+  align-self: flex-start;
+  max-width: 82%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+}
+.chat-bubble p { font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-bubble span { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.chat-bubble.mine { align-self: flex-end; background: var(--navy); border-color: var(--navy); color: #ffffff; }
+.chat-bubble.mine span { color: #c9dcf5; }
+.chat-error { padding: 8px 16px; font-size: 13px; color: var(--danger); }
+.chat-form { display: flex; gap: 8px; align-items: flex-end; padding: 12px; border-top: 1px solid var(--line); }
+.chat-form textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 140px;
+  resize: vertical;
+  padding: 12px 14px;
+  border: 1px solid #c5d1e0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+}
+.chat-form button {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 12px;
+  background: var(--navy);
+  color: var(--yellow);
+  cursor: pointer;
+}
+.chat-form button:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------------- student Support page ---------------- */
+.support-shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--card); }
+.support-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--navy); color: #ffffff; }
+.support-head a { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #ffffff; }
+.support-head h1 { font-size: 17px; }
+.support-tabs { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.support-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--navy);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--navy);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.support-tabs button[aria-pressed="true"] { background: var(--navy); color: #ffffff; }
+.support-banner { padding: 12px 16px; background: #fff3d0; color: #5c4300; font-size: 13px; line-height: 1.5; }

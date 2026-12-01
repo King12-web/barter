@@ -8,6 +8,7 @@ import { unsaveListing, getSavedListingIds } from "../lib/savedListings.js";
 import VerifyEmailModal from "../components/VerifyEmailModal.jsx";
 import Spinner from "../components/Spinner.jsx";
 import Loading from "../components/Loading.jsx";
+import { cleanPerson } from "../lib/board.js";
 import ActionButton from "../components/ActionButton.jsx";
 
 function initials(name) {
@@ -51,7 +52,7 @@ function Saved() {
     setLoading(true);
 
     Promise.all([getSavedListingIds(), getAllProfiles()]).then(([savedIds, result]) => {
-      const allPeople = result.ok ? result.data : [];
+      const allPeople = result.ok ? result.data.map(cleanPerson) : [];
       const matched = allPeople.filter((p) => savedIds.includes(p.uid || p.email));
       setSavedPeople(matched);
       setLoading(false);

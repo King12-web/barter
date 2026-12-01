@@ -4,15 +4,22 @@ import { signOutUser, isEmailVerified } from "../lib/auth.js";
 import VerifyEmailModal from "../components/VerifyEmailModal.jsx";
 import SuspendedModal from "../components/SuspendedModal.jsx";
 import { getMySuspension } from "../lib/suspension.js";
-import Spinner from "../components/Spinner.jsx";
 import GuidelinesModal from "../components/GuidelinesModal.jsx";
 import { getProfilesByInstitution, getAllProfiles } from "../lib/db.js";
 import { proposeTrade, recalcMyRating } from "../lib/trades.js";
-import { isMatch, overlap } from "../lib/matcher.js";
+import { isMatch } from "../lib/matcher.js";
 import { saveListing, unsaveListing, getSavedListingIds } from "../lib/savedListings.js";
 import Loading from "../components/Loading.jsx";
 import { useSupportUnread } from "../lib/useSupportUnread.js";
-import ActionButton from "../components/ActionButton.jsx";
+import { cleanPerson, personId, greetingFor } from "../lib/board.js";
+import Spotlight from "../components/board/Spotlight.jsx";
+import PersonCard from "../components/board/PersonCard.jsx";
+import { ProposeSheet, SignOutSheet } from "../components/board/Dialogs.jsx";
+import {
+  SwapIcon, HomeIcon, ListIcon, UserIcon, BookmarkIcon, BellIcon, SignOutIcon,
+  SearchIcon, CampusIcon, BoltIcon,
+} from "../components/board/Icons.jsx";
+import "../board.css";
 
 const IN_PERSON = [
   "laptop repair", "phone repair", "haircut", "barbing",
@@ -21,13 +28,13 @@ const IN_PERSON = [
 function isRemote(skill) {
   return IN_PERSON.includes(skill) === false;
 }
-function initials(name) {
-  const parts = name.trim().split(" ");
-  const first = parts[0].charAt(0);
-  const second = parts.length > 1 ? parts[1].charAt(0) : "";
-  return (first + second).toUpperCase();
-}
-const AV_CLASSES = ["av-0", "av-1", "av-2"];
+
+const NAV = [
+  { key: "board", label: "Board", path: "/dashboard", Icon: HomeIcon },
+  { key: "matches", label: "Matches", path: "/matches", Icon: SwapIcon },
+  { key: "trades", label: "Trades", path: "/trades", Icon: ListIcon },
+  { key: "profile", label: "Profile", path: "/profile", Icon: UserIcon },
+];
 
 function Dashboard() {
   useEffect(() => { document.title = "The Board | Campus Barter"; }, []);
@@ -36,15 +43,16 @@ function Dashboard() {
   const showVerifyBanner = searchParams.get("verify") === "1";
 
   const [currentUser, setCurrentUser] = useState(null);
-  const [checkedUser, setCheckedUser] = useState(false); // has the localStorage check finished?
   const [viewInstitution, setViewInstitution] = useState(null);
   const [remoteOnly, setRemoteOnly] = useState(true);
-  const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const [people, setPeople] = useState([]);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [savedIds, setSavedIds] = useState([]);
+  const [filter, setFilter] = useState("all"); // all | matches | saved
+  const [spotIndex, setSpotIndex] = useState(0);
+  const [hour] = useState(() => new Date().getHours());
 
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
@@ -54,7 +62,7 @@ function Dashboard() {
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const supportUnread = useSupportUnread(currentUser?.uid);
 
-  /* ---- propose modal state ---- */
+  /* ---- propose sheet state ---- */
   const [proposeTarget, setProposeTarget] = useState(null);
   const [proposeOffer, setProposeOffer] = useState("");
   const [proposeNeed, setProposeNeed] = useState("");
@@ -63,41 +71,36 @@ function Dashboard() {
   const [proposeSending, setProposeSending] = useState(false);
 
   /* ============================================================
-     On mount: read the local profile (same job as vanilla's
-     window.onload), decide the starting campus.
+     On mount: read the local profile, decide the starting campus.
      ============================================================ */
   useEffect(() => {
     const stored = localStorage.getItem("currentUser");
     if (stored !== null) {
-      const user = JSON.parse(stored);
+      const user = cleanPerson(JSON.parse(stored));
       setCurrentUser(user);
       setViewInstitution(user.institution);
 
-      /* Shown once per device, first time a signed-in student
-         lands on the board. Tracked via localStorage rather than
-         a Firestore field — this is a low-stakes UX nicety, not
-         something worth a database write for. If someone clears
-         their browser data or switches devices, they might see
-         it again once more — an acceptable, honest trade-off. */
+      /* Shown once per device, first time a signed-in student lands
+         on the board. Tracked in localStorage: a low-stakes nicety
+         that isn't worth a database write. */
       if (localStorage.getItem("seenGuidelines") === null) {
         setGuidelinesOpen(true);
       }
     } else {
       setViewInstitution("University of Lagos");
     }
-    setCheckedUser(true);
   }, []);
 
   /* ============================================================
-     Fetch people whenever viewInstitution changes (covers the
-     first load AND every campus switch — one effect does both,
-     since it re-runs any time viewInstitution's value changes).
+     Fetch people whenever viewInstitution changes (the first load
+     AND every campus switch).
      ============================================================ */
   useEffect(() => {
-    if (viewInstitution === null) return; // still waiting on mount check above
+    if (viewInstitution === null) return; // still waiting on the mount check
 
     setDataLoaded(false);
     setPeople([]);
+    setSpotIndex(0);
 
     if (currentUser !== null) {
       recalcMyRating(); // self-heal my own rating; see lib/trades.js
@@ -109,7 +112,7 @@ function Dashboard() {
 
     fetchPromise.then((result) => {
       setDataLoaded(true);
-      setPeople(result.ok ? result.data : []);
+      setPeople(result.ok ? result.data.map(cleanPerson) : []);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewInstitution]);
@@ -123,18 +126,13 @@ function Dashboard() {
   function showToast(message) {
     setToast(message);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 2200);
+    toastTimer.current = setTimeout(() => setToast(""), 2600);
   }
 
   function switchInstitution(value) {
-    setSwitcherOpen(false);
     const away = currentUser === null || value !== currentUser.institution;
     setRemoteOnly(away);
     setViewInstitution(value); // triggers the fetch effect above
-  }
-
-  function toggleRemote() {
-    setRemoteOnly((r) => !r);
   }
 
   function requestSignOut() {
@@ -161,9 +159,7 @@ function Dashboard() {
     }
   }
 
-  /* ---- derive the visible list every render — no separate state
-     needed, this is what "render()" did in vanilla, just computed
-     directly instead of manually rebuilt into innerHTML ---- */
+  /* ---- derive the visible list every render ---- */
   const viewingAll = viewInstitution === "__ALL__";
   const viewingAway = currentUser === null || viewInstitution !== currentUser.institution;
 
@@ -187,19 +183,36 @@ function Dashboard() {
       if (shownOffers.length === 0) continue;
     }
 
-    visible.push({ person: p, shownOffers });
+    visible.push({ person: p, shownOffers, match: currentUser !== null && isMatch(currentUser, p) });
   }
 
-  const matches = currentUser !== null
-    ? visible.filter((v) => isMatch(currentUser, v.person))
-    : [];
-  const heroMatch = matches.length > 0 ? matches[0].person : null;
+  /* Matches first, otherwise the original order. */
+  const ordered = [...visible].sort((a, b) => Number(b.match) - Number(a.match));
+  const matches = ordered.filter((v) => v.match);
+  const savedCount = ordered.filter((v) => savedIds.includes(personId(v.person))).length;
+  const shown = filter === "matches" ? matches
+    : filter === "saved" ? ordered.filter((v) => savedIds.includes(personId(v.person)))
+      : ordered;
+
+  const spotAt = matches.length > 0 ? spotIndex % matches.length : 0;
+  const spot = matches.length > 0 ? matches[spotAt].person : null;
 
   const peopleTitle = viewingAll
     ? "People across campuses"
     : currentUser !== null && viewInstitution === currentUser.institution
       ? "People on your campus"
       : "People at " + viewInstitution;
+
+  const firstName = currentUser !== null ? currentUser.name.split(" ")[0] : "";
+  const summary = currentUser === null
+    ? "Browse the board. Join to propose a swap."
+    : matches.length > 0
+      ? matches.length + (matches.length === 1 ? " student can" : " students can") + " trade with you both ways."
+      : "Browse the board and propose a swap.";
+
+  const filters = currentUser === null
+    ? [["all", "All", ordered.length]]
+    : [["all", "All", ordered.length], ["matches", "Matches", matches.length], ["saved", "Saved", savedCount]];
 
   async function openProposeModal(person) {
     if (currentUser === null) {
@@ -254,271 +267,190 @@ function Dashboard() {
     closeProposeModal();
   }
 
-  const campusesWithPeople = []; // switcher just needs current + all + current away campus
-
   return (
-    <div className="dash-shell">
-      <div className="app">
+    <div className="dash-shell bd">
+      <div className="bd-page">
 
-        <header className="topbar">
-          <div className="topbar-inner">
-            <div className="dash-brand">
-              <span className="brand-mark">
-                <svg className="icon" style={{ width: "17px", height: "17px" }} viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
-              </span>
-              <p className="dash-brand-name">Campus <span>Barter</span></p>
+        <header className="bd-top">
+          <div className="bd-in bd-bar">
+            <div className="bd-logo">
+              <span className="bd-mark"><SwapIcon /></span>
+              <p className="bd-brand">Campus <span>Barter</span></p>
             </div>
 
-            <nav className="desktop-nav" aria-label="Main">
-              <button className="active">
-                <svg className="icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
-                Board
-              </button>
-              <button onClick={() => navigate("/matches")}>
-                <svg className="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
-                Matches
-              </button>
-              <button onClick={() => navigate("/trades")}>
-                <svg className="icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>
-                Trades
-              </button>
-              <button onClick={() => navigate("/profile")}>
-                <svg className="icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-                Profile
-              </button>
-            </nav>
-
-            <div className="topbar-actions">
-              <button className="iconbtn" aria-label="Saved listings" onClick={() => navigate("/saved")}>
-                <svg className="icon" style={{ width: "17px", height: "17px" }} viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
-              </button>
-
-              <button className="iconbtn" aria-label={supportUnread ? "Notifications, new reply from support" : "Notifications"} onClick={() => navigate("/notifications")} style={{ position: "relative" }}>
-                {supportUnread && <span style={{ position: "absolute", top: "4px", right: "4px", width: "9px", height: "9px", borderRadius: "50%", background: "#F97316" }}></span>}
-                <svg className="icon" style={{ width: "17px", height: "17px" }} viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
-              </button>
-
-              {currentUser !== null && (
-                <button className="iconbtn" aria-label="Sign out" onClick={requestSignOut}>
-                  <svg className="icon" style={{ width: "17px", height: "17px" }} viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+            <div className="bd-nav" role="navigation" aria-label="Main">
+              {NAV.map(({ key, label, path, Icon }) => (
+                <button key={key} type="button" className={key === "board" ? "on" : ""} aria-current={key === "board" ? "page" : undefined} onClick={() => navigate(path)}>
+                  <Icon />{label}
                 </button>
+              ))}
+            </div>
+
+            <div className="bd-icons">
+              <button type="button" className="bd-ib" aria-label="Saved listings" onClick={() => navigate("/saved")}><BookmarkIcon /></button>
+              <button type="button" className="bd-ib" aria-label={supportUnread ? "Notifications, new reply from support" : "Notifications"} onClick={() => navigate("/notifications")}>
+                {supportUnread && <i></i>}
+                <BellIcon />
+              </button>
+              {currentUser !== null && (
+                <button type="button" className="bd-ib" aria-label="Sign out" onClick={requestSignOut}><SignOutIcon /></button>
               )}
             </div>
           </div>
         </header>
 
-        <div className="page-spacer"></div>
+        <div className="bd-band">
+          <svg className="bd-band-curve" viewBox="0 0 520 320" aria-hidden="true">
+            <path d="M10 200 Q130 40 260 120 T510 90" /><path d="M10 255 Q150 100 280 175 T515 150" /><path d="M10 310 Q170 160 300 230 T520 210" />
+          </svg>
+          <div className="bd-in bd-hello">
+            <div>
+              <h1>{currentUser !== null ? <>{greetingFor(hour)}, <span>{firstName}</span></> : <>Welcome to the <span>Board</span></>}</h1>
+              <p>{summary}</p>
+            </div>
+            {currentUser !== null && (
+              <div className="bd-mine">
+                <small>You offer</small>
+                <div>{currentUser.offers.map((s) => <span key={s} className="g">{s}</span>)}</div>
+                <small>You need</small>
+                <div>{currentUser.needs.length === 0 ? <span className="o">nothing yet</span> : currentUser.needs.map((s) => <span key={s} className="o">{s}</span>)}</div>
+                <Link to="/profile">Edit skills</Link>
+              </div>
+            )}
+          </div>
+        </div>
 
-        <div className="body">
-          <div className="campus-picker">
-            <button className="campus-picker-btn" onClick={() => setSwitcherOpen((o) => !o)}>
-              <span>{viewingAll ? "All campuses" : viewInstitution}</span>
-              <svg className="icon sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9" /></svg>
-            </button>
-
-            {switcherOpen && (
-              <select
-                className="open"
-                value={viewInstitution || ""}
-                onChange={(e) => switchInstitution(e.target.value)}
-              >
-                {currentUser !== null && (
-                  <option value={currentUser.institution}>My campus — {currentUser.institution}</option>
-                )}
+        <main className="bd-in bd-main">
+          <div className="bd-tools">
+            <label className="bd-field">
+              <SearchIcon />
+              <input type="search" aria-label="Search skills or people" placeholder="Search skills or people" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            </label>
+            <label className="bd-field">
+              <CampusIcon />
+              <select aria-label="Campus" value={viewInstitution || ""} onChange={(e) => switchInstitution(e.target.value)}>
+                {currentUser !== null && <option value={currentUser.institution}>{currentUser.institution}</option>}
                 <option value="__ALL__">All campuses (wider search)</option>
-                {viewInstitution !== "__ALL__" && (currentUser === null || viewInstitution !== currentUser.institution) && (
+                {viewInstitution !== null && viewInstitution !== "__ALL__" && (currentUser === null || viewInstitution !== currentUser.institution) && (
                   <option value={viewInstitution}>{viewInstitution}</option>
                 )}
               </select>
-            )}
+            </label>
           </div>
 
           {currentUser === null && (
-            <div className="banner">
-              You are browsing as a guest. Open the onboarding page (<Link to="/join">join</Link>) to join the board, or <Link to="/signin">sign in</Link> if you already have.
+            <div className="bd-notice">
+              You are browsing as a guest. <Link to="/join">Join the board</Link> to propose swaps, or <Link to="/signin">sign in</Link> if you already have.
             </div>
           )}
 
           {showVerifyBanner && (
-            <div className="banner verify-banner">
-              <svg className="icon sm" viewBox="0 0 24 24"><path d="M22 2 11 13" /><path d="M22 2 15 22 11 13 2 9 22 2z" /></svg>
-              <span>Verify your email to unlock proposing and accepting trades. Check your inbox (and spam) for the link.</span>
+            <div className="bd-notice">
+              Verify your email to unlock proposing and accepting trades. Check your inbox (and spam) for the link.
             </div>
           )}
 
-          <div className="search-wrap">
-            <svg className="icon sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-            <input type="text" placeholder="Search skills or people" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-          </div>
-
-          <div className="filter-row">
-            {viewingAway && (
-              <>
-                <button className={"chip " + (remoteOnly ? "on" : "off")} onClick={toggleRemote}>
-                  {remoteOnly && <svg className="icon sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>}
-                  Remote-friendly only
-                </button>
-                {remoteOnly && hiddenSkillCount > 0 && (
-                  <span className="chip-note">({hiddenSkillCount} in-person skills hidden)</span>
-                )}
-              </>
-            )}
-          </div>
-
           {!dataLoaded && <Loading label="Fetching students from your campus..." />}
 
-          {dataLoaded && heroMatch && (
+          {dataLoaded && spot && (
             <>
-              <p className="section-title">
-                <svg className="icon sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
-                New match for you
-              </p>
-              <div className="card match-hero">
-                <svg className="hero-curve" viewBox="0 0 200 200" aria-hidden="true">
-                  <path d="M 5 100 Q 50 20 100 60 T 195 50" />
-                  <path d="M 5 130 Q 60 50 110 90 T 195 80" />
-                </svg>
-                <button
-                  onClick={() => toggleSave(heroMatch.uid || heroMatch.email)}
-                  aria-label={savedIds.includes(heroMatch.uid || heroMatch.email) ? "Remove from saved" : "Save for later"}
-                  style={{ float: "right", background: "none", border: "none", fontSize: "20px", cursor: "pointer", lineHeight: 1, position: "relative", zIndex: 1 }}
-                >
-                  {savedIds.includes(heroMatch.uid || heroMatch.email) ? "★" : "☆"}
-                </button>
-                <div className="swap-row">
-                  <div className="swap-person"><div className="avatar av-0" style={{ overflow: "hidden" }}>{currentUser.photoURL ? <img src={currentUser.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(currentUser.name)}</div>You</div>
-                  <div className="swap-mid"><svg className="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg></div>
-                  <div className="swap-person"><div className="avatar av-2" style={{ overflow: "hidden" }}>{heroMatch.photoURL ? <img src={heroMatch.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(heroMatch.name)}</div>{heroMatch.name}</div>
-                </div>
-                <p className="match-note">
-                  Your <b className="o">{overlap(currentUser.offers, heroMatch.needs)[0]}</b> for their <b className="n">{overlap(heroMatch.offers, currentUser.needs)[0]}</b>
-                </p>
-                <ActionButton className="btn btn-navy" onClick={() => openProposeModal(heroMatch)}>Propose trade</ActionButton>
-              </div>
+              <h2 className="bd-h2"><BoltIcon />New match for you</h2>
+              <Spotlight
+                me={currentUser}
+                person={spot}
+                saved={savedIds.includes(personId(spot))}
+                index={spotAt}
+                total={matches.length}
+                onSave={() => toggleSave(personId(spot))}
+                onPropose={() => openProposeModal(spot)}
+                onPrev={() => setSpotIndex(spotAt - 1 + matches.length)}
+                onNext={() => setSpotIndex(spotAt + 1)}
+              />
             </>
           )}
 
           {dataLoaded && (
             <>
-              <p className="section-title">{peopleTitle}</p>
+              <div className="bd-sec">
+                <h2 className="bd-h2">{peopleTitle}</h2>
+                <div className="bd-chips">
+                  {filters.map(([key, label, count]) => (
+                    <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                      {label}<b>{count}</b>
+                    </button>
+                  ))}
+                  {viewingAway && (
+                    <button type="button" aria-pressed={remoteOnly} onClick={() => setRemoteOnly((r) => !r)}>
+                      Remote-friendly only
+                    </button>
+                  )}
+                </div>
+              </div>
+              {viewingAway && remoteOnly && hiddenSkillCount > 0 && (
+                <p className="bd-muted">({hiddenSkillCount} in-person skills hidden)</p>
+              )}
 
-              {visible.length === 0 && (
-                <div className="empty">
-                  <svg className="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-                  <p>{viewingAway
-                    ? "No one to show here yet. Try another campus, clear filters, or check back soon."
-                    : "Your campus board is quiet right now. Share Campus Barter with friends to get it started."}</p>
+              {shown.length === 0 && (
+                <div className="bd-empty">
+                  <p>{filter === "saved"
+                    ? "Nothing saved yet. Tap a star to keep someone for later."
+                    : filter === "matches"
+                      ? "No two-way matches yet. Add more skills to your profile to find some."
+                      : viewingAway
+                        ? "No one to show here yet. Try another campus, clear filters, or check back soon."
+                        : "Your campus board is quiet right now. Share Campus Barter with friends to get it started."}</p>
                 </div>
               )}
 
-              <div id="peopleList">
-                {visible.map((v, i) => {
-                  const id = v.person.uid || v.person.email;
-                  const isSaved = savedIds.includes(id);
+              <div className="bd-grid">
+                {shown.map((v) => {
+                  const id = personId(v.person);
                   return (
-                    <div className="card" key={id}>
-                      <button
-                        onClick={() => toggleSave(id)}
-                        aria-label={isSaved ? "Remove from saved" : "Save for later"}
-                        style={{ float: "right", background: "none", border: "none", fontSize: "20px", cursor: "pointer", lineHeight: 1 }}
-                      >
-                        {isSaved ? "★" : "☆"}
-                      </button>
-                      <div className="person-top">
-                        <div className={"avatar " + AV_CLASSES[i % AV_CLASSES.length]} style={{ overflow: "hidden" }}>{v.person.photoURL ? <img src={v.person.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(v.person.name)}</div>
-                        <div>
-                          <p className="name">{v.person.name}</p>
-                          <p className="institution-line">{v.person.institution}</p>
-                          <p className="meta">
-                            <svg className="icon sm fill" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>{" "}
-                            {v.person.rating == null ? "New" : v.person.rating.toFixed(1)} &middot; {v.person.trades || 0} trades
-                          </p>
-                        </div>
-                      </div>
-                      <div className="skill-split">
-                        <div className="skill-panel o"><p className="skill-panel-label">OFFERS</p><p className="skill-panel-list">{v.shownOffers.join(", ")}</p></div>
-                        <div className="skill-panel n"><p className="skill-panel-label">NEEDS</p><p className="skill-panel-list">{v.person.needs.length > 0 ? v.person.needs.join(", ") : "nothing listed"}</p></div>
-                      </div>
-                      <ActionButton className="btn btn-blue" onClick={() => openProposeModal(v.person)}>Propose swap</ActionButton>
-                    </div>
+                    <PersonCard
+                      key={id}
+                      me={currentUser}
+                      person={v.person}
+                      shownOffers={v.shownOffers}
+                      isMatch={v.match}
+                      saved={savedIds.includes(id)}
+                      onSave={() => toggleSave(id)}
+                      onPropose={() => openProposeModal(v.person)}
+                    />
                   );
                 })}
               </div>
             </>
           )}
+        </main>
+
+        <div className="bd-dock" role="navigation" aria-label="Sections">
+          {NAV.map(({ key, label, path, Icon }) => (
+            <button key={key} type="button" className={key === "board" ? "on" : ""} aria-current={key === "board" ? "page" : undefined} onClick={() => navigate(path)}>
+              <Icon />{label}
+            </button>
+          ))}
         </div>
 
-        {toast && <div id="toast" className="show">{toast}</div>}
-
-        <nav className="navbar">
-          <div className="navbar-inner">
-            <button className="nav-item active">
-              <svg className="icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
-              Board
-            </button>
-            <button className="nav-item" onClick={() => navigate("/matches")}>
-              <svg className="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
-              Matches
-            </button>
-            <button className="nav-item" onClick={() => navigate("/trades")}>
-              <svg className="icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>
-              Trades
-            </button>
-            <button className="nav-item" onClick={() => navigate("/profile")}>
-              <svg className="icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-              Profile
-            </button>
-          </div>
-        </nav>
+        {toast && <div className="bd-toast" role="status">{toast}</div>}
 
         {proposeTarget && (
-          <div style={{ display: "flex", position: "fixed", inset: 0, background: "rgba(4,56,115,0.45)", zIndex: 300, alignItems: "center", justifyContent: "center", padding: "20px" }}>
-            <div style={{ background: "var(--card)", borderRadius: "16px", padding: "20px", width: "100%", maxWidth: "380px", maxHeight: "85vh", overflowY: "auto" }}>
-              <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "16px", fontWeight: 800, marginBottom: "14px" }}>Propose a swap with {proposeTarget.name}</p>
-
-              <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#0F6E56", marginBottom: "6px" }}>YOUR SKILL</label>
-              <select style={{ width: "100%", border: "1.5px solid var(--line)", borderRadius: "9px", padding: "11px", fontFamily: "inherit", fontSize: "16px", marginBottom: "14px" }}
-                value={proposeOffer} onChange={(e) => setProposeOffer(e.target.value)}>
-                {currentUser.offers.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-
-              <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#A14E10", marginBottom: "6px" }}>THEIR SKILL</label>
-              <select style={{ width: "100%", border: "1.5px solid var(--line)", borderRadius: "9px", padding: "11px", fontFamily: "inherit", fontSize: "16px", marginBottom: "14px" }}
-                value={proposeNeed} onChange={(e) => setProposeNeed(e.target.value)}>
-                {proposeTarget.offers.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-
-              <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "var(--muted)", marginBottom: "6px" }}>TERMS (OPTIONAL)</label>
-              <textarea rows="2" placeholder="e.g. I'll redesign your CV, you fix my laptop."
-                style={{ width: "100%", border: "1.5px solid var(--line)", borderRadius: "9px", padding: "11px", fontFamily: "inherit", fontSize: "16px", resize: "vertical", marginBottom: "6px" }}
-                value={proposeTerms} onChange={(e) => setProposeTerms(e.target.value)} />
-              {proposeError && <p className="error" style={{ display: "block", marginBottom: "10px" }}>{proposeError}</p>}
-
-              <button className="btn btn-navy" style={{ marginTop: "4px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }} onClick={sendProposal} disabled={proposeSending}>
-                {proposeSending && <Spinner />}
-                {proposeSending ? "Sending..." : "Send proposal"}
-              </button>
-              <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }} onClick={closeProposeModal}>Cancel</button>
-            </div>
-          </div>
+          <ProposeSheet
+            me={currentUser}
+            target={proposeTarget}
+            offer={proposeOffer}
+            need={proposeNeed}
+            terms={proposeTerms}
+            error={proposeError}
+            sending={proposeSending}
+            onOffer={setProposeOffer}
+            onNeed={setProposeNeed}
+            onTerms={setProposeTerms}
+            onSend={sendProposal}
+            onClose={closeProposeModal}
+          />
         )}
 
-        {signOutConfirmOpen && (
-          <div style={{ display: "flex", position: "fixed", inset: 0, background: "rgba(4,56,115,0.45)", zIndex: 300, alignItems: "center", justifyContent: "center", padding: "20px" }}>
-            <div style={{ background: "var(--card)", borderRadius: "16px", padding: "22px", width: "100%", maxWidth: "340px", textAlign: "center" }}>
-              <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "var(--need-bg)", color: "#A14E10", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px" }}>
-                <svg className="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-              </div>
-              <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "16px", fontWeight: 800, marginBottom: "8px" }}>Sign out?</p>
-              <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: 1.6, marginBottom: "18px" }}>
-                You'll need to sign in again to see your matches and trades.
-              </p>
-              <ActionButton className="btn btn-navy" onClick={confirmSignOut} busyText="Signing out...">Yes, sign out</ActionButton>
-              <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
-                onClick={() => setSignOutConfirmOpen(false)}>Cancel</button>
-            </div>
-          </div>
-        )}
+        {signOutConfirmOpen && <SignOutSheet onConfirm={confirmSignOut} onClose={() => setSignOutConfirmOpen(false)} />}
 
         <SuspendedModal suspension={suspension} onClose={() => setSuspension(null)} />
 

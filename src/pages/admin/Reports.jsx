@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import ModerationForm from "./ModerationForm.jsx";
+import BackToList from "./BackToList.jsx";
 import { REASON_LABELS } from "../../lib/reports.js";
 import { threadIdFor } from "../../lib/support.js";
 import { text, formatDateTime } from "../../lib/safe.js";
@@ -11,7 +12,9 @@ function Reports() {
   const [filter, setFilter] = useState("open");
 
   const visible = reports.filter((r) => filter === "all" || r.status === filter);
-  const selected = visible.find((r) => r.id === params.get("report")) ?? visible[0] ?? null;
+  const picked = visible.find((r) => r.id === params.get("report")) ?? null;
+  /* Wide screens preview the first report; phones wait for a tap. */
+  const selected = picked ?? visible[0] ?? null;
 
   /* Names are looked up from profiles by account ID, never taken
      from the report itself, which the reporter writes. */
@@ -21,16 +24,16 @@ function Reports() {
 
   return (
     <>
-      <h1>Reports</h1>
-      <div className="admin-toolbar">
+      <h1 className={picked ? "admin-hide-narrow" : ""}>Reports</h1>
+      <div className={"admin-toolbar" + (picked ? " admin-hide-narrow" : "")}>
         {[["open", "Open"], ["reviewed", "Reviewed"], ["all", "All"]].map(([value, label]) => (
           <button key={value} type="button" className="admin-chip" aria-pressed={filter === value}
             onClick={() => { setFilter(value); setParams({}); }}>{label}</button>
         ))}
       </div>
 
-      <div className="admin-columns">
-        <div className="admin-list">
+      <div className={"admin-columns admin-split" + (picked ? " has-selection" : "")}>
+        <div className="admin-list admin-master">
           {visible.length === 0 && <p className="muted">No reports here.</p>}
           {visible.map((r) => (
             <button key={r.id} type="button" className="admin-item" aria-pressed={selected?.id === r.id} onClick={() => setParams({ report: r.id })}>
@@ -41,7 +44,8 @@ function Reports() {
         </div>
 
         {selected && (
-          <section className="admin-card wider" aria-live="polite">
+          <section className="admin-card wider admin-detail" aria-live="polite">
+            <BackToList label="All reports" onClick={() => setParams({})} />
             <div>
               <h2>{nameOf(selected.reportedUid)}</h2>
               <p className="muted">{REASON_LABELS[selected.reason] || "Other"} · {total} report{total === 1 ? "" : "s"} against this student</p>

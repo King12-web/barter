@@ -1,27 +1,77 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Spinner from "../components/Spinner.jsx";
-import AppNav from "../components/AppNav.jsx";
 import { signOutUser } from "../lib/auth.js";
-import { getProfile, saveProfile } from "../lib/db.js";
+import { getProfile, saveProfile, getAllProfiles } from "../lib/db.js";
 import { recalcMyRating } from "../lib/trades.js";
 import { logActivity } from "../lib/activity.js";
 import { uploadAvatar } from "../lib/upload.js";
 import GuidelinesModal from "../components/GuidelinesModal.jsx";
 import SuggestionModal from "../components/SuggestionModal.jsx";
-import ActionButton from "../components/ActionButton.jsx";
 import Loading from "../components/Loading.jsx";
+import ActionButton from "../components/ActionButton.jsx";
+import { SignOutSheet } from "../components/board/Dialogs.jsx";
+import {
+  SwapIcon, HomeIcon, ListIcon, UserIcon, BookmarkIcon, BellIcon, StarIcon, CheckIcon,
+} from "../components/board/Icons.jsx";
 import { useSupportUnread } from "../lib/useSupportUnread.js";
+import { initials, cleanPerson } from "../lib/board.js";
+import { text, list } from "../lib/safe.js";
+import "../board.css";
+import "../profile.css";
 
-function initials(name) {
-  const parts = name.trim().split(" ");
-  const first = parts[0].charAt(0);
-  const second = parts.length > 1 ? parts[1].charAt(0) : "";
-  return (first + second).toUpperCase();
+const NAV = [
+  { key: "board", label: "Board", path: "/dashboard", Icon: HomeIcon },
+  { key: "matches", label: "Matches", path: "/matches", Icon: SwapIcon },
+  { key: "trades", label: "Trades", path: "/trades", Icon: ListIcon },
+  { key: "profile", label: "Profile", path: "/profile", Icon: UserIcon },
+];
+
+const NIGERIAN_NUMBER = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
+
+const cleanSkill = (value) => value.trim().toLowerCase();
+const sameList = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+function joinedLabel(value) {
+  const date = value ? new Date(value) : null;
+  if (date === null || Number.isNaN(date.getTime())) return "Recently";
+  return date.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 }
 
-function textToSkillArray(text) {
-  return text.split(",").map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0);
+const Cross = () => <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>;
+const Plus = () => <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
+
+/* Chip editor: Enter or comma adds a skill, duplicates are ignored,
+   everything is lower-cased. The typed-but-not-added text is kept by
+   the page so Save can include it. */
+function SkillEditor({ id, label, tone, skills, draft, onDraft, onChange, placeholder }) {
+  function add(value) {
+    const skill = cleanSkill(value);
+    if (skill && !skills.includes(skill)) onChange([...skills, skill]);
+    onDraft("");
+  }
+
+  function handleKey(event) {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      add(draft);
+    } else if (event.key === "Backspace" && draft === "" && skills.length > 0) {
+      onChange(skills.slice(0, -1));
+    }
+  }
+
+  return (
+    <div className="pf-chips">
+      {skills.map((skill) => (
+        <span className={"pf-chip " + tone} key={skill}>
+          {skill}
+          <button type="button" aria-label={"Remove " + skill} onClick={() => onChange(skills.filter((s) => s !== skill))}><Cross /></button>
+        </span>
+      ))}
+      <input id={id} type="text" aria-label={label} placeholder={skills.length ? "Add another skill" : placeholder}
+        value={draft} onChange={(e) => onDraft(e.target.value)} onKeyDown={handleKey} onBlur={() => draft.trim() && add(draft)} />
+    </div>
+  );
 }
 
 function Profile() {
@@ -31,19 +81,31 @@ function Profile() {
   const [currentUser, setCurrentUser] = useState(null);
   const [checked, setChecked] = useState(false);
 
-  const [offersInput, setOffersInput] = useState("");
-  const [needsInput, setNeedsInput] = useState("");
-  const [whatsappInput, setWhatsappInput] = useState("");
+  const [offers, setOffers] = useState([]);
+  const [needs, setNeeds] = useState([]);
+  const [offerDraft, setOfferDraft] = useState("");
+  const [needDraft, setNeedDraft] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [waTouched, setWaTouched] = useState(false);
 
   const [saveError, setSaveError] = useState("");
-  const [showSaved, setShowSaved] = useState(false);
+  const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const [suggestionOpen, setSuggestionOpen] = useState(false);
-  const supportUnread = useSupportUnread(currentUser?.uid);
+  const uid = currentUser?.uid;
+  const supportUnread = useSupportUnread(uid);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [wanted, setWanted] = useState([]);
+
+  function applyProfile(fresh) {
+    setCurrentUser(fresh);
+    setOffers(list(fresh.offers));
+    setNeeds(list(fresh.needs));
+    setWhatsapp(text(fresh.whatsapp));
+  }
 
   useEffect(() => {
     const stored = localStorage.getItem("currentUser");
@@ -58,15 +120,45 @@ function Profile() {
         const fresh = result.ok && result.data !== null
           ? { uid: user.uid, ...result.data }
           : user;
-        setCurrentUser(fresh);
-        setOffersInput(fresh.offers.join(", "));
-        setNeedsInput(fresh.needs.join(", "));
-        setWhatsappInput(fresh.whatsapp);
+        applyProfile(fresh);
         localStorage.setItem("currentUser", JSON.stringify(fresh));
         setChecked(true);
       });
     });
   }, []);
+
+  /* "Wanted by other students": skills other people list as needs
+     that this person could add. Best effort, the page works without it. */
+  useEffect(() => {
+    if (uid === undefined) return;
+    let cancelled = false;
+    getAllProfiles().then((result) => {
+      if (cancelled || !result.ok) return;
+      const counts = new Map();
+      result.data.map(cleanPerson).filter((p) => p.uid !== uid).forEach((p) => {
+        p.needs.forEach((skill) => counts.set(skill, (counts.get(skill) || 0) + 1));
+      });
+      setWanted([...counts.entries()].sort((a, b) => b[1] - a[1]).map(([skill]) => skill).slice(0, 12));
+    });
+    return () => { cancelled = true; };
+  }, [uid]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 2600);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const savedOffers = useMemo(() => list(currentUser?.offers), [currentUser]);
+  const savedNeeds = useMemo(() => list(currentUser?.needs), [currentUser]);
+  const savedWhatsapp = text(currentUser?.whatsapp);
+
+  const finalOffers = offerDraft.trim() && !offers.includes(cleanSkill(offerDraft)) ? [...offers, cleanSkill(offerDraft)] : offers;
+  const finalNeeds = needDraft.trim() && !needs.includes(cleanSkill(needDraft)) ? [...needs, cleanSkill(needDraft)] : needs;
+  const digits = whatsapp.replace(/\D/g, "");
+  const phoneOk = NIGERIAN_NUMBER.test(digits);
+  const dirty = currentUser !== null && (!sameList(finalOffers, savedOffers) || !sameList(finalNeeds, savedNeeds) || digits !== savedWhatsapp.replace(/\D/g, ""));
+  const suggestions = wanted.filter((skill) => !needs.includes(skill) && !offers.includes(skill)).slice(0, 3);
 
   async function handlePhotoChange(event) {
     const file = event.target.files[0];
@@ -96,25 +188,19 @@ function Profile() {
 
   async function handleSave() {
     setSaveError("");
-    setShowSaved(false);
 
-    const offers = textToSkillArray(offersInput);
-    const needs = textToSkillArray(needsInput);
-
-    if (offers.length === 0) {
+    if (finalOffers.length === 0) {
       setSaveError("List at least one skill you offer.");
       return;
     }
-
-    const digits = whatsappInput.replace(/\D/g, "");
-    const nigerianShape = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
-    if (nigerianShape.test(digits) === false) {
+    if (!phoneOk) {
+      setWaTouched(true);
       setSaveError("Enter a real Nigerian mobile number (e.g. 08012345678).");
       return;
     }
 
     setSaving(true);
-    const updates = { offers, needs, whatsapp: digits };
+    const updates = { offers: finalOffers, needs: finalNeeds, whatsapp: digits };
     const result = await saveProfile(currentUser.uid, updates);
     setSaving(false);
 
@@ -124,15 +210,23 @@ function Profile() {
     }
 
     const updated = { ...currentUser, ...updates };
-    setCurrentUser(updated);
+    applyProfile(updated);
+    setOfferDraft("");
+    setNeedDraft("");
     localStorage.setItem("currentUser", JSON.stringify(updated));
-    setShowSaved(true);
+    setToast("Profile saved");
 
     logActivity(currentUser.uid, "Your profile changes were saved successfully.");
   }
 
-  function requestSignOut() {
-    setSignOutConfirmOpen(true);
+  function handleDiscard() {
+    setOffers(savedOffers);
+    setNeeds(savedNeeds);
+    setWhatsapp(savedWhatsapp);
+    setOfferDraft("");
+    setNeedDraft("");
+    setWaTouched(false);
+    setSaveError("");
   }
 
   async function confirmSignOut() {
@@ -142,132 +236,184 @@ function Profile() {
     navigate("/");
   }
 
+  const name = text(currentUser?.name, "Student");
+  const showPhoneError = (waTouched || saveError.startsWith("Enter a real")) && !phoneOk && whatsapp !== "";
+
   return (
-    <div className="dash-shell profile-page">
-      <div className="app">
-        <header className="topbar">
-          <div className="topbar-inner">
-            <Link to="/dashboard" aria-label="Back to board">
-              <svg className="icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
-            </Link>
-            <p className="title">My profile</p>
+    <div className="dash-shell bd pf">
+      <div className="bd-page">
+
+        <header className="bd-top">
+          <div className="bd-in bd-bar">
+            <div className="bd-logo">
+              <span className="bd-mark"><SwapIcon /></span>
+              <p className="bd-brand">Campus <span>Barter</span></p>
+            </div>
+            <div className="bd-nav" role="navigation" aria-label="Main">
+              {NAV.map(({ key, label, path, Icon }) => (
+                <button key={key} type="button" className={key === "profile" ? "on" : ""} aria-current={key === "profile" ? "page" : undefined} onClick={() => navigate(path)}>
+                  <Icon />{label}
+                </button>
+              ))}
+            </div>
+            <div className="bd-icons">
+              <button type="button" className="bd-ib" aria-label="Saved listings" onClick={() => navigate("/saved")}><BookmarkIcon /></button>
+              <button type="button" className="bd-ib" aria-label={supportUnread ? "Notifications, new reply from support" : "Notifications"} onClick={() => navigate("/notifications")}>
+                {supportUnread && <i></i>}
+                <BellIcon />
+              </button>
+            </div>
           </div>
         </header>
-        <AppNav active="profile" />
-        <div className="page-spacer"></div>
 
-        <div className="body">
-          {!checked && <Loading label="Loading your profile..." />}
+        {!checked && <div className="bd-in pf-state"><Loading label="Loading your profile..." /></div>}
 
-          {checked && currentUser === null && (
-            <div className="empty">
-              Sign in to view your profile. <br /><br />
-              <Link to="/signin" style={{ color: "var(--blue)", fontWeight: 700 }}>Sign in</Link>
-            </div>
-          )}
-
-          {checked && currentUser !== null && (
-            <>
-              <div className="profile-head">
-                <label style={{ position: "relative", display: "inline-block", cursor: "pointer" }}>
-                  <div className="avatar-lg" style={{ overflow: "hidden" }}>
-                    {currentUser.photoURL ? (
-                      <img src={currentUser.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      initials(currentUser.name)
-                    )}
-                  </div>
-                  <div style={{ position: "absolute", bottom: 0, right: 0, width: "22px", height: "22px", borderRadius: "50%", background: "var(--navy)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid var(--card)" }}>
-                    <svg className="icon" style={{ width: "12px", height: "12px" }} viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
-                  </div>
-                  <input type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: "none" }} disabled={uploadingPhoto} />
-                </label>
-                {uploadingPhoto && <p className="hint" role="status" style={{ marginTop: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Spinner /> Uploading photo...</p>}
-                {photoError && <p className="error" style={{ display: "block", marginTop: "6px" }}>{photoError}</p>}
-                <p className="profile-name">{currentUser.name}</p>
-                <p className="profile-meta">{currentUser.institution} &middot; {currentUser.email}</p>
-                <div className="stat-row">
-                  <div className="stat"><p className="num">{currentUser.rating == null ? "New" : currentUser.rating}</p><p className="lbl">RATING</p></div>
-                  <div className="stat"><p className="num">{currentUser.trades || 0}</p><p className="lbl">TRADES</p></div>
-                </div>
-              </div>
-
-              <div className="card">
-                <h2 className="o">Skills you offer</h2>
-                <textarea rows="2" value={offersInput} onChange={(e) => setOffersInput(e.target.value)} />
-                <div className="tag-preview">
-                  {textToSkillArray(offersInput).map((s) => <span className="tag offer" key={s}>{s}</span>)}
-                </div>
-                <p className="hint">Separate with commas.</p>
-              </div>
-
-              <div className="card">
-                <h2 className="n">Skills you need</h2>
-                <textarea rows="2" value={needsInput} onChange={(e) => setNeedsInput(e.target.value)} />
-                <div className="tag-preview">
-                  {textToSkillArray(needsInput).map((s) => <span className="tag need" key={s}>{s}</span>)}
-                </div>
-                <p className="hint">Separate with commas. Optional.</p>
-              </div>
-
-              <div className="card">
-                <h2>WhatsApp number</h2>
-                <input type="tel" value={whatsappInput} onChange={(e) => setWhatsappInput(e.target.value)} />
-                <p className="hint">Only shared when you accept a trade. Never on your profile.</p>
-              </div>
-
-              <button className="btn btn-navy" onClick={handleSave} disabled={saving} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-                {saving && <Spinner />}
-                {saving ? "Saving..." : "Save changes"}
-              </button>
-              {saveError && <p className="error" style={{ display: "block" }}>{saveError}</p>}
-              {showSaved && <p className="saved-note">Saved.</p>}
-
-              <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-                <button className="btn btn-navy" style={{ flex: 1, width: "auto", marginTop: 0, flexDirection: "column", gap: "6px", textAlign: "center" }} onClick={() => setGuidelinesOpen(true)}>
-                  <svg className="icon sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-                  Community guidelines
-                </button>
-                <button className="btn btn-navy" style={{ flex: 1, width: "auto", marginTop: 0, flexDirection: "column", gap: "6px", textAlign: "center" }} onClick={() => setSuggestionOpen(true)}>
-                  <svg className="icon sm" viewBox="0 0 24 24"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                  Suggest a feature
-                </button>
-              </div>
-
-              <Link className="btn btn-outline" to="/support" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", textDecoration: "none", marginTop: "10px" }}>
-                Help &amp; support
-                {supportUnread && <span className="status st-pending">New reply</span>}
-              </Link>
-              {currentUser.isAdmin === true && (
-                <Link className="btn btn-outline" to="/admin" style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: "10px" }}>
-                  Open admin area
-                </Link>
-              )}
-
-              <button className="btn btn-danger-outline" onClick={requestSignOut}>
-                <svg className="icon sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                Sign out
-              </button>
-            </>
-          )}
-        </div>
-
-        {signOutConfirmOpen && (
-          <div style={{ display: "flex", position: "fixed", inset: 0, background: "rgba(4,56,115,0.45)", zIndex: 300, alignItems: "center", justifyContent: "center", padding: "20px" }}>
-            <div style={{ background: "var(--card)", borderRadius: "16px", padding: "22px", width: "100%", maxWidth: "340px", textAlign: "center" }}>
-              <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "var(--need-bg)", color: "#A14E10", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px" }}>
-                <svg className="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-              </div>
-              <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "16px", fontWeight: 800, marginBottom: "8px" }}>Sign out?</p>
-              <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: 1.6, marginBottom: "18px" }}>
-                You'll need to sign in again to see your matches and trades.
-              </p>
-              <ActionButton className="btn btn-navy" onClick={confirmSignOut} busyText="Signing out...">Yes, sign out</ActionButton>
-              <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }}
-                onClick={() => setSignOutConfirmOpen(false)}>Cancel</button>
+        {checked && currentUser === null && (
+          <div className="bd-in pf-state">
+            <div className="bd-empty">
+              Sign in to view your profile.<br /><br />
+              <Link to="/signin" style={{ color: "var(--blue-text)", fontWeight: 700 }}>Sign in</Link>
             </div>
           </div>
         )}
+
+        {checked && currentUser !== null && (
+          <>
+            <section className="pf-band">
+              <svg className="pf-curve" viewBox="0 0 520 320" aria-hidden="true"><path d="M10 200 Q130 40 260 120 T510 90" /><path d="M10 255 Q150 100 280 175 T515 150" /><path d="M10 310 Q170 160 300 230 T520 210" /></svg>
+              <div className="bd-in pf-id">
+                <div className="pf-who">
+                  <div className="pf-photo">
+                    <div className="pf-avatar">
+                      {text(currentUser.photoURL) ? <img src={currentUser.photoURL} alt="" /> : initials(name)}
+                    </div>
+                    <label className="pf-cam" aria-label="Change profile photo">
+                      <span>{uploadingPhoto ? <Spinner size={14} /> : <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>}</span>
+                      <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={uploadingPhoto} />
+                    </label>
+                  </div>
+                  <div className="pf-name">
+                    <h1>{name}</h1>
+                    <p className="pf-meta">{text(currentUser.institution)}</p>
+                    <p className="pf-private">
+                      <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                      {text(currentUser.email)} · private
+                    </p>
+                  </div>
+                </div>
+                <div className="pf-stats">
+                  <div className="pf-stat"><b>{currentUser.rating == null ? "New" : currentUser.rating}</b><span>Rating</span></div>
+                  <div className="pf-stat"><b>{currentUser.trades || 0}</b><span>Trades</span></div>
+                  <div className="pf-stat"><b>{joinedLabel(currentUser.joined)}</b><span>Joined</span></div>
+                </div>
+              </div>
+              {(uploadingPhoto || photoError) && (
+                <div className="bd-in">
+                  {uploadingPhoto && <p className="pf-photo-note" role="status">Uploading photo...</p>}
+                  {photoError && <p className="pf-photo-note pf-photo-error" role="alert">{photoError}</p>}
+                </div>
+              )}
+            </section>
+
+            <main className="bd-in pf-main">
+              <div className="pf-col">
+                <section className="pf-card">
+                  <h2><span className="pf-dot" style={{ background: "#16a34a" }}></span>Skills you offer</h2>
+                  <SkillEditor id="pf-offers" label="Add a skill you offer" tone="g" skills={offers} draft={offerDraft}
+                    onDraft={setOfferDraft} onChange={setOffers} placeholder="e.g. CV design" />
+                  <p className="bd-muted">Type a skill and press Enter. Students see these on the Board.</p>
+                </section>
+
+                <section className="pf-card">
+                  <h2><span className="pf-dot" style={{ background: "#f97316" }}></span>Skills you need</h2>
+                  <SkillEditor id="pf-needs" label="Add a skill you need" tone="o" skills={needs} draft={needDraft}
+                    onDraft={setNeedDraft} onChange={setNeeds} placeholder="e.g. photography" />
+                  {suggestions.length > 0 && (
+                    <div className="pf-addrow">
+                      <small>Wanted by other students:</small>
+                      {suggestions.map((skill) => (
+                        <button type="button" className="pf-sug" key={skill} onClick={() => setNeeds([...needs, skill])}><Plus />{skill}</button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="pf-card">
+                  <h2>WhatsApp number</h2>
+                  <label className={"pf-field" + (showPhoneError ? " bad" : "")}>
+                    <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+                    <input type="tel" aria-label="WhatsApp number" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} onBlur={() => setWaTouched(true)} />
+                  </label>
+                  {showPhoneError && <p className="pf-err" role="alert">Enter a real Nigerian mobile number, like 08012345678.</p>}
+                  <div className="pf-lock">
+                    <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                    <span>Private. Only shared with a student once you both accept a trade.</span>
+                  </div>
+                </section>
+              </div>
+
+              <aside className="pf-col pf-side">
+                <section className="pf-card pf-preview" aria-live="polite">
+                  <span className="pf-tag">HOW OTHERS SEE YOU</span>
+                  <div className="pf-mini">
+                    <div className="pf-mini-row">
+                      <div className="pf-mini-av">{text(currentUser.photoURL) ? <img src={currentUser.photoURL} alt="" /> : initials(name)}</div>
+                      <div>
+                        <h3>{name}</h3>
+                        <p className="pf-rate"><StarIcon filled />{currentUser.rating == null ? "New" : currentUser.rating} · {currentUser.trades || 0} trades</p>
+                      </div>
+                    </div>
+                    <div><p className="pf-lab">OFFERS</p><div className="pf-pills">{finalOffers.map((s) => <span className="g" key={s}>{s}</span>)}{finalOffers.length === 0 && <em>Nothing yet</em>}</div></div>
+                    <div><p className="pf-lab">NEEDS</p><div className="pf-pills">{finalNeeds.map((s) => <span className="o" key={s}>{s}</span>)}{finalNeeds.length === 0 && <em>Nothing yet</em>}</div></div>
+                  </div>
+                  <p className="bd-muted">Your email and WhatsApp number are never shown here.</p>
+                </section>
+
+                <section className="pf-card">
+                  <div className="pf-acts">
+                    <div className="pf-two">
+                      <button type="button" className="pf-btn pf-navy" onClick={() => setGuidelinesOpen(true)}>
+                        <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>Guidelines
+                      </button>
+                      <button type="button" className="pf-btn pf-navy" onClick={() => setSuggestionOpen(true)}>
+                        <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>Suggest
+                      </button>
+                    </div>
+                    <Link className="pf-btn pf-help" to="/support">
+                      <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                      Help &amp; support
+                      {supportUnread && <span className="pf-badge">New reply</span>}
+                    </Link>
+                    <button type="button" className="pf-btn pf-out" onClick={() => setSignOutConfirmOpen(true)}>
+                      <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                      Sign out
+                    </button>
+                  </div>
+                </section>
+              </aside>
+            </main>
+
+            {dirty && (
+              <div className="pf-save" role="region" aria-label="Unsaved changes">
+                <p>{saveError ? <span className="pf-save-err">{saveError}</span> : "You have unsaved changes"}</p>
+                <button type="button" className="pf-quiet" onClick={handleDiscard} disabled={saving}>Discard</button>
+                <ActionButton className="pf-go" onClick={handleSave} busy={saving} busyText="Saving...">Save changes</ActionButton>
+              </div>
+            )}
+          </>
+        )}
+
+        <div className="bd-dock" role="navigation" aria-label="Sections">
+          {NAV.map(({ key, label, path, Icon }) => (
+            <button key={key} type="button" className={key === "profile" ? "on" : ""} aria-current={key === "profile" ? "page" : undefined} onClick={() => navigate(path)}>
+              <Icon />{label}
+            </button>
+          ))}
+        </div>
+
+        {toast && <div className="bd-toast pf-toast" role="status"><CheckIcon /> {toast}</div>}
+
+        {signOutConfirmOpen && <SignOutSheet onConfirm={confirmSignOut} onClose={() => setSignOutConfirmOpen(false)} />}
 
         <GuidelinesModal open={guidelinesOpen} onClose={() => setGuidelinesOpen(false)} />
         <SuggestionModal open={suggestionOpen} currentUser={currentUser} onClose={() => setSuggestionOpen(false)} />

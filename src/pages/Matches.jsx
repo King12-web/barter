@@ -10,6 +10,7 @@ import SuspendedModal from "../components/SuspendedModal.jsx";
 import { getMySuspension } from "../lib/suspension.js";
 import Spinner from "../components/Spinner.jsx";
 import { isMatch, overlap } from "../lib/matcher.js";
+import { cleanPerson } from "../lib/board.js";
 import Loading from "../components/Loading.jsx";
 import ActionButton from "../components/ActionButton.jsx";
 
@@ -56,7 +57,7 @@ function Matches() {
       : getProfilesByInstitution(currentUser.institution);
 
     fetchPromise.then((result) => {
-      setAllPeople(result.ok ? result.data : []);
+      setAllPeople(result.ok ? result.data.map(cleanPerson) : []);
       setLoading(false);
     });
   }, [scope, currentUser]);

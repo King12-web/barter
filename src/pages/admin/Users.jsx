@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import ActionButton from "../../components/ActionButton.jsx";
 import ModerationForm from "./ModerationForm.jsx";
+import BackToList from "./BackToList.jsx";
 import { liftSuspension } from "../../lib/admin.js";
 import { threadIdFor } from "../../lib/support.js";
 import { text, list, suspensionState } from "../../lib/safe.js";
@@ -32,8 +33,8 @@ function Users() {
 
   return (
     <>
-      <h1>Users</h1>
-      <div className="admin-toolbar">
+      <h1 className={selected ? "admin-hide-narrow" : ""}>Users</h1>
+      <div className={"admin-toolbar" + (selected ? " admin-hide-narrow" : "")}>
         <label className="admin-search">
           Search by name or campus
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -43,17 +44,17 @@ function Users() {
         ))}
       </div>
 
-      <div className="admin-columns">
-        <div className="admin-card wide table">
+      <div className={"admin-columns admin-split" + (selected ? " has-selection" : "")}>
+        <div className="admin-card wide table admin-master">
           <table>
             <thead><tr><th>Student</th><th>Campus</th><th>Trades</th><th>Status</th></tr></thead>
             <tbody>
               {visible.map((r) => (
                 <tr key={r.uid} className={selected?.uid === r.uid ? "selected" : ""}>
-                  <td><button type="button" onClick={() => setParams({ user: r.uid })}>{r.name}</button></td>
-                  <td>{r.campus}</td>
-                  <td>{r.tradeList.length}</td>
-                  <td><span className={"admin-tag " + r.status.toLowerCase()}>{r.status}</span></td>
+                  <td className="cell-name"><button type="button" onClick={() => setParams({ user: r.uid })}>{r.name}</button></td>
+                  <td className="cell-campus">{r.campus}</td>
+                  <td className="cell-trades">{r.tradeList.length}<span className="admin-short"> trade{r.tradeList.length === 1 ? "" : "s"}</span></td>
+                  <td className="cell-status"><span className={"admin-tag " + r.status.toLowerCase()}>{r.status}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -61,7 +62,8 @@ function Users() {
           {visible.length === 0 && <p className="muted pad">No students match.</p>}
         </div>
 
-        <aside className="admin-card" aria-label="Selected student">
+        <aside className="admin-card admin-detail" aria-label="Selected student">
+          {selected !== null && <BackToList label="All students" onClick={() => setParams({})} />}
           {selected === null ? <p className="muted">Select a student to see details.</p> : (
             <>
               <div>

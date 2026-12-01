@@ -9,12 +9,18 @@ import { waitForUser } from "../../lib/authHeader.js";
 import { text } from "../../lib/safe.js";
 import "../../admin.css";
 
+/* `short` and `icon` are used by the bottom tab bar on phones. */
 const LINKS = [
-  { to: "/admin", label: "Overview", end: true },
-  { to: "/admin/users", label: "Users" },
-  { to: "/admin/reports", label: "Reports", badge: "reports" },
-  { to: "/admin/support", label: "Support inbox", badge: "support" },
-  { to: "/admin/suggestions", label: "Suggestions" },
+  { to: "/admin", label: "Overview", short: "Overview", end: true,
+    icon: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></> },
+  { to: "/admin/users", label: "Users", short: "Users",
+    icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></> },
+  { to: "/admin/reports", label: "Reports", short: "Reports", badge: "reports",
+    icon: <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></> },
+  { to: "/admin/support", label: "Support inbox", short: "Support", badge: "support",
+    icon: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> },
+  { to: "/admin/suggestions", label: "Suggestions", short: "Ideas",
+    icon: <><path d="M9 18h6" /><path d="M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z" /></> },
 ];
 
 /* Loads the admin data once and shares it with every admin page. */
@@ -91,11 +97,18 @@ function AdminLayout() {
 
   return (
     <div className="admin">
+      <header className="admin-topbar">
+        <p className="admin-brand">Campus <span>Barter</span><small>ADMIN</small></p>
+        <Link to="/dashboard">Back to board</Link>
+      </header>
+
       <nav className="admin-nav" aria-label="Admin">
         <p className="admin-brand">Campus <span>Barter</span><small>ADMIN</small></p>
         {LINKS.map((link) => (
-          <NavLink key={link.to} to={link.to} end={link.end}>
-            {link.label}
+          <NavLink key={link.to} to={link.to} end={link.end} aria-label={link.label}>
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{link.icon}</svg>
+            <span className="admin-label">{link.label}</span>
+            <span className="admin-short">{link.short}</span>
             {link.badge && badges[link.badge] > 0 && <b>{badges[link.badge]}</b>}
           </NavLink>
         ))}

@@ -1062,7 +1062,7 @@ footer .ft-green {
   height: 62px;
 }
 .body {
-  padding: 14px 14px 90px;
+  padding: 14px 14px calc(124px + env(safe-area-inset-bottom, 0px));
   flex: 1;
 }
 
@@ -1402,7 +1402,7 @@ footer .ft-green {
    language, same active/inactive treatment as the desktop strip. */
 .navbar {
   background: transparent;
-  padding: 0 14px 14px;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px));
   position: fixed;
   bottom: 0;
   left: 0;
@@ -1956,6 +1956,24 @@ footer .ft-green {
 }
 .toast-matches.show {
   opacity: 1;
+}
+
+/* ---- Profile: full-width, filled action buttons ---- */
+.dash-shell.profile-page .btn.profile-wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  text-decoration: none;
+  color: #ffffff;
+}
+.dash-shell.profile-page .btn.profile-support {
+  background: var(--blue-text);
+}
+.dash-shell.profile-page .btn.profile-signout {
+  background: #be123c;
 }
 
 /* ============================================================

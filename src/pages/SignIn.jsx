@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Spinner from "../components/Spinner.jsx";
+import { AuthShell, EyeIcon, LockIcon, MailIcon } from "../components/AuthShell.jsx";
 import { signIn, resetPassword } from "../lib/auth.js";
 import { getProfile } from "../lib/db.js";
 
@@ -17,20 +18,22 @@ function SignIn() {
   const [resetting, setResetting] = useState(false);
   const [btnText, setBtnText] = useState("Sign in");
 
-  /* Notice is split into a bold LEAD phrase + a plain-text rest,
-     matching the original's <b>...</b> emphasis instead of
-     flattening everything into one plain string. */
+  /* The notice is a bold lead phrase plus a plain rest. */
   const [noticeLead, setNoticeLead] = useState("");
   const [noticeRest, setNoticeRest] = useState("");
+  const [noticeOk, setNoticeOk] = useState(false);
 
   const emailShape = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   function clearNotice() {
     setNoticeLead("");
     setNoticeRest("");
+    setNoticeOk(false);
   }
 
-  async function handleSignIn() {
+  async function handleSignIn(event) {
+    event.preventDefault();
+    if (loading) return;
     setEmailError(false);
     setPassError(false);
     clearNotice();
@@ -87,6 +90,7 @@ function SignIn() {
     const result = await resetPassword(emailValue);
     setResetting(false);
     if (result.ok) {
+      setNoticeOk(true);
       setNoticeLead("Reset email sent to " + emailValue + ".");
       setNoticeRest("Check your inbox (and spam folder), follow the link, then come back and sign in.");
     } else {
@@ -96,66 +100,73 @@ function SignIn() {
   }
 
   return (
-    <div>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Link className="brand" to="/">
-            <span className="mark">
-              <svg className="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
-            </span>
-            <span className="brand-name">Campus <span>Barter</span></span>
-          </Link>
-          <p className="topbar-note">New here? <Link to="/join">Join the board</Link></p>
-        </div>
-      </header>
+    <AuthShell
+      alt={<>New here? <Link to="/join">Join the board</Link></>}
+      pitch={
+        <>
+          <h2>Your campus has the skill you <em>need.</em></h2>
+          <p>Trade what you are good at for what you are missing. No money, just students helping students.</p>
+          <div className="au-peek" aria-hidden="true">
+            <div className="au-peek-row">
+              <div className="au-peek-av">AM</div>
+              <div><h3>Adaeze Michael</h3><small>University of Lagos</small></div>
+              <span className="au-match">MATCH</span>
+            </div>
+            <div className="au-pills"><b>OFFERS</b><span className="au-g">laptop repair</span></div>
+            <div className="au-pills"><b>NEEDS</b><span className="au-o">cv design</span></div>
+          </div>
+        </>
+      }
+    >
+      <div className="au-stage">
+        <h1>Welcome back</h1>
+        <p className="au-hint">Sign in to see your matches and trades.</p>
 
-      <div className="page">
-        <div className="form-card">
-          <div className="greet-icon">
-            <svg className="icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+        <form className="au-form" onSubmit={handleSignIn} noValidate>
+          <div className="au-f">
+            <label className="au-l" htmlFor="email">Email address</label>
+            <div className={"au-field" + (emailError ? " bad" : "")}>
+              <MailIcon />
+              <input type="email" id="email" autoComplete="email" placeholder="e.g. adaeze@gmail.com"
+                value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            {emailError && <p className="au-err" role="alert">Enter a valid email address.</p>}
           </div>
 
-          <h1>Welcome back to the board</h1>
-          <p className="hint">Sign in to see your matches and trades.</p>
-
-          <label htmlFor="email">Email address</label>
-          <input
-            type="email" id="email" placeholder="e.g. adaeze@gmail.com"
-            value={email} onChange={(e) => setEmail(e.target.value)}
-          />
-          {emailError && <p className="error">Enter a valid email address.</p>}
-
-          <label htmlFor="password">Password</label>
-          <div className="field">
-            <input
-              type={showPassword ? "text" : "password"} id="password" placeholder="Your password"
-              value={password} onChange={(e) => setPassword(e.target.value)}
-            />
-            <button type="button" className="peek" onClick={() => setShowPassword(!showPassword)} aria-label="Show or hide password">
-              <svg className="icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-            </button>
+          <div className="au-f">
+            <label className="au-l" htmlFor="password">Password</label>
+            <div className={"au-field" + (passError ? " bad" : "")}>
+              <LockIcon />
+              <input type={showPassword ? "text" : "password"} id="password" autoComplete="current-password" placeholder="Your password"
+                value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="au-peekbtn" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                <EyeIcon />
+              </button>
+            </div>
+            {passError && <p className="au-err" role="alert">Enter your password.</p>}
           </div>
-          {passError && <p className="error">Enter your password.</p>}
 
-          <a className="forgot" href="#" onClick={(e) => { e.preventDefault(); handleForgotPassword(); }}>{resetting ? <><Spinner /> Sending reset email...</> : "Forgot password?"}</a>
+          <button type="button" className="au-forgot" onClick={handleForgotPassword}>
+            {resetting ? <><Spinner /> Sending reset email...</> : "Forgot password?"}
+          </button>
 
-          <button className="btn btn-navy" onClick={handleSignIn} disabled={loading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+          <button type="submit" className="au-btn au-navy" disabled={loading}>
             {loading && <Spinner />}
             {btnText}
           </button>
 
           {(noticeLead || noticeRest) && (
-            <div className="notice">
+            <div className={"au-notice" + (noticeOk ? " ok" : "")} role="status">
               {noticeLead && <b>{noticeLead} </b>}
               {noticeRest}
             </div>
           )}
+        </form>
 
-          <div className="divider">or</div>
-          <p className="join-link">Don't have an account yet? <Link to="/join">Join the board free</Link></p>
-        </div>
+        <div className="au-or">or</div>
+        <Link className="au-btn au-ghost au-join" to="/join">Join the board free</Link>
       </div>
-    </div>
+    </AuthShell>
   );
 }
 

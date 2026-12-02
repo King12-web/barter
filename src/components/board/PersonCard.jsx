@@ -2,6 +2,7 @@ import Avatar from "./Avatar.jsx";
 import ActionButton from "../ActionButton.jsx";
 import { StarIcon, CheckIcon, CampusIcon } from "./Icons.jsx";
 import { ratingText } from "../../lib/board.js";
+import { topBadge } from "../../lib/badges.js";
 
 /* One student. Skills that match yours are solid with a tick. */
 function PersonCard({ me, person, showCampus, shownOffers, isMatch, saved, onSave, onPropose }) {
@@ -16,6 +17,7 @@ function PersonCard({ me, person, showCampus, shownOffers, isMatch, saved, onSav
           <p className="bd-meta">
             <StarIcon filled />{ratingText(person)}
             {isMatch && <span className="bd-badge">Match</span>}
+            {topBadge(person) && <span className="bd-trust">{topBadge(person).label}</span>}
           </p>
           {showCampus && person.institution && <p className="bd-campus"><CampusIcon />{person.institution}</p>}
         </div>

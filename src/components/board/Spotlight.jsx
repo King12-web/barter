@@ -3,6 +3,7 @@ import ActionButton from "../ActionButton.jsx";
 import { SwapIcon, StarIcon, CampusIcon, ArrowIcon, ChevronLeft, ChevronRight } from "./Icons.jsx";
 import { overlap } from "../../lib/matcher.js";
 import { ratingText, toneFor, initials } from "../../lib/board.js";
+import { topBadge } from "../../lib/badges.js";
 
 /* The best match, featured: you on one side, them on the other, and
    exactly what each of you would give. */
@@ -34,7 +35,7 @@ function Spotlight({ me, person, showCampus, saved, index, total, onSave, onProp
         <div className="bd-spot-head">
           <div>
             <h3>{person.name}</h3>
-            <p className="bd-meta"><StarIcon filled />{ratingText(person)}</p>
+            <p className="bd-meta"><StarIcon filled />{ratingText(person)}{topBadge(person) && <span className="bd-trust">{topBadge(person).label}</span>}</p>
             {showCampus && person.institution && <p className="bd-campus"><CampusIcon />{person.institution}</p>}
           </div>
           <button type="button" className="bd-star" aria-label={saved ? "Remove from saved" : "Save for later"} aria-pressed={saved} onClick={onSave}>

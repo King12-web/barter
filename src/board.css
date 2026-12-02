@@ -219,3 +219,5 @@ html:has(.bd-page), body:has(.bd-page), html:has(.au), body:has(.au) { overflow-
 .bd-stars button:hover { scale: 1.12; }
 .bd-stars .bd-icon { width: 30px; height: 30px; }
 .bd-report { min-height: 44px; border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; }
+
+.bd-trust { padding: 3px 9px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-size: 11px; font-weight: 800; }

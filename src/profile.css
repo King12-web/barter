@@ -125,3 +125,15 @@
   .pf-save p { font-size: 13px; }
   .pf-toast { bottom: 150px; }
 }
+
+/* ---------------- badges ---------------- */
+.pf-badges { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pf-badges li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid #e1e8f2; border-radius: 14px; background: #f8fafd; color: var(--muted); }
+.pf-badges li.earned { border-color: #8fd3ae; background: #f1faf5; color: var(--ink); }
+.pf-badge-icon { width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #e6ebf2; color: #6b7480; }
+.pf-badges li.earned .pf-badge-icon { background: var(--yellow); color: var(--navy); }
+.pf-badge-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pf-badge-text b { font-size: 14px; }
+.pf-badge-text small { font-size: 12px; line-height: 1.4; }
+.pf-badge-state { font-size: 11px; font-weight: 800; letter-spacing: 0.03em; color: #6b7480; }
+.pf-badges li.earned .pf-badge-state { color: #0b5c30; }

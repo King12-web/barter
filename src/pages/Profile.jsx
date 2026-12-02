@@ -16,6 +16,8 @@ import {
 } from "../components/board/Icons.jsx";
 import { useSupportUnread } from "../lib/useSupportUnread.js";
 import { initials, cleanPerson } from "../lib/board.js";
+import { badgesFor } from "../lib/badges.js";
+import BadgeIcon from "../components/board/BadgeIcon.jsx";
 import { text, list } from "../lib/safe.js";
 import "../board.css";
 import "../profile.css";
@@ -29,7 +31,9 @@ const NAV = [
 
 const NIGERIAN_NUMBER = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
 
-const cleanSkill = (value) => value.trim().toLowerCase();
+const MAX_SKILLS = 15;
+const MAX_SKILL_LENGTH = 40;
+const cleanSkill = (value) => value.trim().toLowerCase().slice(0, MAX_SKILL_LENGTH);
 const sameList = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
 
 function joinedLabel(value) {
@@ -47,7 +51,7 @@ const Plus = () => <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="tru
 function SkillEditor({ id, label, tone, skills, draft, onDraft, onChange, placeholder }) {
   function add(value) {
     const skill = cleanSkill(value);
-    if (skill && !skills.includes(skill)) onChange([...skills, skill]);
+    if (skill && !skills.includes(skill) && skills.length < MAX_SKILLS) onChange([...skills, skill]);
     onDraft("");
   }
 
@@ -68,7 +72,7 @@ function SkillEditor({ id, label, tone, skills, draft, onDraft, onChange, placeh
           <button type="button" aria-label={"Remove " + skill} onClick={() => onChange(skills.filter((s) => s !== skill))}><Cross /></button>
         </span>
       ))}
-      <input id={id} type="text" aria-label={label} placeholder={skills.length ? "Add another skill" : placeholder}
+      <input id={id} type="text" maxLength={MAX_SKILL_LENGTH} aria-label={label} placeholder={skills.length ? "Add another skill" : placeholder}
         value={draft} onChange={(e) => onDraft(e.target.value)} onKeyDown={handleKey} onBlur={() => draft.trim() && add(draft)} />
     </div>
   );
@@ -153,8 +157,8 @@ function Profile() {
   const savedNeeds = useMemo(() => list(currentUser?.needs), [currentUser]);
   const savedWhatsapp = text(currentUser?.whatsapp);
 
-  const finalOffers = offerDraft.trim() && !offers.includes(cleanSkill(offerDraft)) ? [...offers, cleanSkill(offerDraft)] : offers;
-  const finalNeeds = needDraft.trim() && !needs.includes(cleanSkill(needDraft)) ? [...needs, cleanSkill(needDraft)] : needs;
+  const finalOffers = offerDraft.trim() && !offers.includes(cleanSkill(offerDraft)) && offers.length < MAX_SKILLS ? [...offers, cleanSkill(offerDraft)] : offers;
+  const finalNeeds = needDraft.trim() && !needs.includes(cleanSkill(needDraft)) && needs.length < MAX_SKILLS ? [...needs, cleanSkill(needDraft)] : needs;
   const digits = whatsapp.replace(/\D/g, "");
   const phoneOk = NIGERIAN_NUMBER.test(digits);
   const dirty = currentUser !== null && (!sameList(finalOffers, savedOffers) || !sameList(finalNeeds, savedNeeds) || digits !== savedWhatsapp.replace(/\D/g, ""));
@@ -367,6 +371,19 @@ function Profile() {
                     <div><p className="pf-lab">NEEDS</p><div className="pf-pills">{finalNeeds.map((s) => <span className="o" key={s}>{s}</span>)}{finalNeeds.length === 0 && <em>Nothing yet</em>}</div></div>
                   </div>
                   <p className="bd-muted">Your email and WhatsApp number are never shown here.</p>
+                </section>
+
+                <section className="pf-card">
+                  <h2>Your badges</h2>
+                  <ul className="pf-badges">
+                    {badgesFor(currentUser).map((badge) => (
+                      <li key={badge.key} className={badge.earned ? "earned" : ""}>
+                        <span className="pf-badge-icon"><BadgeIcon name={badge.icon} /></span>
+                        <span className="pf-badge-text"><b>{badge.label}</b><small>{badge.hint}</small></span>
+                        <span className="pf-badge-state">{badge.earned ? "Earned" : "Locked"}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
 
                 <section className="pf-card">

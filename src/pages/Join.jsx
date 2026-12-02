@@ -10,6 +10,8 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NIGERIAN_NUMBER = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
 const STEP_LABELS = ["Account", "Campus", "Skills"];
 const OFFER_IDEAS = ["cv design", "maths tutoring", "photography", "web design"];
+const MAX_SKILLS = 15;
+const MAX_SKILL_LENGTH = 40;
 
 const cleanSkill = (value) => value.trim().toLowerCase();
 
@@ -21,8 +23,8 @@ const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points=
    everything is lower-cased. */
 function SkillChips({ id, tone, skills, draft, onDraft, onChange, placeholder, bad }) {
   function add(value) {
-    const skill = cleanSkill(value);
-    if (skill && !skills.includes(skill)) onChange([...skills, skill]);
+    const skill = cleanSkill(value).slice(0, MAX_SKILL_LENGTH);
+    if (skill && !skills.includes(skill) && skills.length < MAX_SKILLS) onChange([...skills, skill]);
     onDraft("");
   }
 
@@ -43,7 +45,7 @@ function SkillChips({ id, tone, skills, draft, onDraft, onChange, placeholder, b
           <button type="button" aria-label={"Remove " + skill} onClick={() => onChange(skills.filter((s) => s !== skill))}><Cross /></button>
         </span>
       ))}
-      <input id={id} type="text" placeholder={skills.length ? "Add another skill" : placeholder}
+      <input id={id} type="text" maxLength={MAX_SKILL_LENGTH} placeholder={skills.length ? "Add another skill" : placeholder}
         value={draft} onChange={(e) => onDraft(e.target.value)} onKeyDown={handleKey} onBlur={() => draft.trim() && add(draft)} />
     </div>
   );
@@ -82,6 +84,7 @@ function Join() {
   const [signupError, setSignupError] = useState("");
   const [loadingStage, setLoadingStage] = useState(null); // null | "creating" | "saving"
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const createdUser = useRef(null);
 
   // Someone already set up on this device goes straight to the welcome-back screen.
   useEffect(() => {
@@ -165,8 +168,10 @@ function Join() {
     setSignupError("");
 
     // Anything typed but not yet added still counts.
-    const finalOffers = offerDraft.trim() && !offers.includes(cleanSkill(offerDraft)) ? [...offers, cleanSkill(offerDraft)] : offers;
-    const finalNeeds = needDraft.trim() && !needs.includes(cleanSkill(needDraft)) ? [...needs, cleanSkill(needDraft)] : needs;
+    const draftOffer = cleanSkill(offerDraft).slice(0, MAX_SKILL_LENGTH);
+    const draftNeed = cleanSkill(needDraft).slice(0, MAX_SKILL_LENGTH);
+    const finalOffers = draftOffer && !offers.includes(draftOffer) && offers.length < MAX_SKILLS ? [...offers, draftOffer] : offers;
+    const finalNeeds = draftNeed && !needs.includes(draftNeed) && needs.length < MAX_SKILLS ? [...needs, draftNeed] : needs;
     setOffers(finalOffers);
     setNeeds(finalNeeds);
     setOfferDraft("");
@@ -180,13 +185,18 @@ function Join() {
 
     setLoadingStage("creating");
 
-    const result = await signUp(email.trim().toLowerCase(), password);
+    /* If the account was created on an earlier tap but the profile
+       could not be saved, reuse it instead of signing up again. */
+    const result = createdUser.current
+      ? { ok: true, user: createdUser.current }
+      : await signUp(email.trim().toLowerCase(), password);
 
     if (result.ok === false) {
       setLoadingStage(null);
       setSignupError(result.message);
       return;
     }
+    createdUser.current = result.user;
 
     const digits = whatsapp.replace(/\D/g, "");
     const profile = {
@@ -202,9 +212,13 @@ function Join() {
     };
 
     setLoadingStage("saving");
-    const saveResult = await saveProfile(result.user.uid, profile);
+    let saveResult = await saveProfile(result.user.uid, profile);
+    if (saveResult.ok === false) saveResult = await saveProfile(result.user.uid, profile);
     if (saveResult.ok === false) {
       console.error("Cloud profile save failed:", saveResult.message);
+      setLoadingStage(null);
+      setSignupError("Your account was created, but we couldn't save your profile. Check your connection and tap the button again.");
+      return;
     }
 
     const currentUser = { uid: result.user.uid, ...profile };
@@ -265,7 +279,7 @@ function Join() {
               <label className="au-l" htmlFor="fullName">Full name</label>
               <div className={"au-field" + (errors.name ? " bad" : "")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-                <input id="fullName" type="text" autoComplete="name" placeholder="e.g. Adaeze Michael" autoFocus
+                <input id="fullName" type="text" autoComplete="name" maxLength={60} placeholder="e.g. Adaeze Michael" autoFocus
                   value={fullName} onChange={(e) => setFullName(e.target.value)} />
               </div>
               <p className="au-note">This can't be changed after you join, so make sure it's right.</p>

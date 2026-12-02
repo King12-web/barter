@@ -9,6 +9,9 @@ function Footer() {
         {" "}&middot;{" "}
         <Link to="/privacy" className="legal">Privacy Policy</Link>
       </p>
+      <p className="legal-row" style={{ marginTop: "10px" }}>
+        &copy; {new Date().getFullYear()} Campus Barter. All rights reserved.
+      </p>
     </footer>
   );
 }

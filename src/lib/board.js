@@ -30,7 +30,7 @@ export function personId(person) {
 }
 
 export function cleanPerson(person) {
-  return { ...person, name: text(person.name, "Unnamed student"), offers: list(person.offers), needs: list(person.needs) };
+  return { ...person, name: text(person.name, "Unnamed student"), institution: text(person.institution), offers: list(person.offers), needs: list(person.needs) };
 }
 
 export function ratingText(person) {

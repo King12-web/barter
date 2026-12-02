@@ -358,6 +358,7 @@ function Dashboard() {
               <Spotlight
                 me={currentUser}
                 person={spot}
+                showCampus={viewingAway}
                 saved={savedIds.includes(personId(spot))}
                 index={spotAt}
                 total={matches.length}
@@ -410,6 +411,7 @@ function Dashboard() {
                       key={id}
                       me={currentUser}
                       person={v.person}
+                      showCampus={viewingAway}
                       shownOffers={v.shownOffers}
                       isMatch={v.match}
                       saved={savedIds.includes(id)}

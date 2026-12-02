@@ -1,10 +1,10 @@
 import Avatar from "./Avatar.jsx";
 import ActionButton from "../ActionButton.jsx";
-import { StarIcon, CheckIcon } from "./Icons.jsx";
+import { StarIcon, CheckIcon, CampusIcon } from "./Icons.jsx";
 import { ratingText } from "../../lib/board.js";
 
 /* One student. Skills that match yours are solid with a tick. */
-function PersonCard({ me, person, shownOffers, isMatch, saved, onSave, onPropose }) {
+function PersonCard({ me, person, showCampus, shownOffers, isMatch, saved, onSave, onPropose }) {
   const mine = me ? { offers: me.offers, needs: me.needs } : { offers: [], needs: [] };
 
   return (
@@ -17,6 +17,7 @@ function PersonCard({ me, person, shownOffers, isMatch, saved, onSave, onPropose
             <StarIcon filled />{ratingText(person)}
             {isMatch && <span className="bd-badge">Match</span>}
           </p>
+          {showCampus && person.institution && <p className="bd-campus"><CampusIcon />{person.institution}</p>}
         </div>
         <button type="button" className="bd-star" aria-label={(saved ? "Remove " : "Save ") + person.name} aria-pressed={saved} onClick={onSave}>
           <StarIcon filled={saved} />

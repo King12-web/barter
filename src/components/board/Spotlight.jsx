@@ -1,12 +1,12 @@
 import Avatar from "./Avatar.jsx";
 import ActionButton from "../ActionButton.jsx";
-import { SwapIcon, StarIcon, ArrowIcon, ChevronLeft, ChevronRight } from "./Icons.jsx";
+import { SwapIcon, StarIcon, CampusIcon, ArrowIcon, ChevronLeft, ChevronRight } from "./Icons.jsx";
 import { overlap } from "../../lib/matcher.js";
 import { ratingText, toneFor, initials } from "../../lib/board.js";
 
 /* The best match, featured: you on one side, them on the other, and
    exactly what each of you would give. */
-function Spotlight({ me, person, saved, index, total, onSave, onPropose, onPrev, onNext }) {
+function Spotlight({ me, person, showCampus, saved, index, total, onSave, onPropose, onPrev, onNext }) {
   const give = overlap(me.offers, person.needs)[0];
   const get = overlap(person.offers, me.needs)[0];
   const myTone = toneFor(me.uid || me.name);
@@ -35,6 +35,7 @@ function Spotlight({ me, person, saved, index, total, onSave, onPropose, onPrev,
           <div>
             <h3>{person.name}</h3>
             <p className="bd-meta"><StarIcon filled />{ratingText(person)}</p>
+            {showCampus && person.institution && <p className="bd-campus"><CampusIcon />{person.institution}</p>}
           </div>
           <button type="button" className="bd-star" aria-label={saved ? "Remove from saved" : "Save for later"} aria-pressed={saved} onClick={onSave}>
             <StarIcon filled={saved} />

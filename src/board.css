@@ -72,6 +72,8 @@
 .bd-spot-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .bd-spot h3 { font-size: 21px; }
 .bd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted); font-size: 13.5px; }
+.bd-campus { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: var(--navy); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.bd-campus .bd-icon { width: 14px; height: 14px; margin-top: 1px; color: var(--blue-text); }
 .bd-meta .bd-icon { width: 15px; height: 15px; color: #e8a900; }
 .bd-deal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .bd-deal div { min-width: 0; padding: 13px 15px; border-radius: 14px; }
@@ -184,3 +186,36 @@
 @media (prefers-reduced-motion: reduce) {
   .bd *, .bd *::after { animation: none !important; transition: none !important; }
 }
+
+/* Phones (iOS Safari especially) can let decorative curves that hang past
+   the edge widen the whole page. Contain them and never scroll sideways. */
+.bd-band, .bd-stage, .pf-band, .au-panel { contain: paint; }
+html:has(.bd-page), body:has(.bd-page), html:has(.au), body:has(.au) { overflow-x: clip; }
+
+/* ---------------- Matches and Trades ---------------- */
+.bd-band-slim { padding-bottom: 58px; }
+.bd-tools.one { grid-template-columns: minmax(0, 1fr); }
+.bd-tools.one .bd-chips { padding: 0; }
+.bd-trades { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.bd-tc .bd-who .bd-status { flex-shrink: 0; align-self: flex-start; }
+.bd-status { padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.bd-status.s-pending { background: #fff3d0; color: #6e5000; }
+.bd-status.s-accepted { background: var(--offer-bg); color: #0b5c30; }
+.bd-status.s-completed { background: #e1eefe; color: var(--navy); }
+.bd-status.s-declined { background: #fde8ec; color: #9b1239; }
+.bd-terms { padding: 12px 14px; border-radius: 12px; background: #f4f7fb; color: var(--muted); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.bd-btnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bd .bd-green, .bd .bd-danger { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; text-decoration: none; transition: translate 0.2s, box-shadow 0.2s; }
+.bd .bd-green { border: 0; background: #0f6e36; color: #ffffff; }
+.bd .bd-danger { border: 1.5px solid #be123c; background: #ffffff; color: #be123c; }
+.bd .bd-green:hover:not(:disabled), .bd .bd-danger:hover:not(:disabled) { translate: 0 -2px; }
+.bd .bd-green:disabled, .bd .bd-danger:disabled { opacity: 0.75; cursor: default; }
+.bd-green .bd-icon { width: 18px; height: 18px; }
+.bd-tc .bd-outline, .bd-tc .bd-primary { width: 100%; }
+.bd-wait { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 13px; text-align: center; }
+.bd-stars { display: flex; justify-content: center; gap: 4px; }
+.bd-stars button { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: #cbd5e1; transition: color 0.15s, scale 0.15s; }
+.bd-stars button.on { color: #e8a900; }
+.bd-stars button:hover { scale: 1.12; }
+.bd-stars .bd-icon { width: 30px; height: 30px; }
+.bd-report { min-height: 44px; border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; }

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import AppNav from "../components/AppNav.jsx";
+import PageShell from "../components/board/PageShell.jsx";
+import MatchCard from "../components/board/MatchCard.jsx";
+import { ProposeSheet } from "../components/board/Dialogs.jsx";
 import { getProfilesByInstitution, getAllProfiles } from "../lib/db.js";
 import { proposeTrade } from "../lib/trades.js";
 import { isEmailVerified } from "../lib/auth.js";
@@ -8,18 +10,9 @@ import { saveListing, unsaveListing, getSavedListingIds } from "../lib/savedList
 import VerifyEmailModal from "../components/VerifyEmailModal.jsx";
 import SuspendedModal from "../components/SuspendedModal.jsx";
 import { getMySuspension } from "../lib/suspension.js";
-import Spinner from "../components/Spinner.jsx";
-import { isMatch, overlap } from "../lib/matcher.js";
-import { cleanPerson } from "../lib/board.js";
+import { isMatch } from "../lib/matcher.js";
+import { cleanPerson, personId } from "../lib/board.js";
 import Loading from "../components/Loading.jsx";
-import ActionButton from "../components/ActionButton.jsx";
-
-function initials(name) {
-  const parts = name.trim().split(" ");
-  const first = parts[0].charAt(0);
-  const second = parts.length > 1 ? parts[1].charAt(0) : "";
-  return (first + second).toUpperCase();
-}
 
 function Matches() {
   useEffect(() => { document.title = "Matches | Campus Barter"; }, []);
@@ -132,115 +125,91 @@ function Matches() {
     showToast("Proposal sent to " + modalTarget.name + ". Track it on My Trades.");
   }
 
+  const subtitle = currentUser === null
+    ? "Sign in to see who you can swap skills with."
+    : loading
+      ? "Finding students who need what you offer..."
+      : matches.length === 0
+        ? "No two-way matches yet."
+        : matches.length === 1
+          ? "1 student can trade with you both ways."
+          : matches.length + " students can trade with you both ways.";
+
   return (
-    <div className="dash-shell matches-page">
-      <div className="app">
-        <header className="topbar">
-          <div className="topbar-inner">
-            <Link to="/dashboard" aria-label="Back to board">
-              <svg className="icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
-            </Link>
-            <p className="title">Matches</p>
-          </div>
-        </header>
-        <AppNav active="matches" />
-        <div className="page-spacer"></div>
-
-        <div className="body">
-          {checked && currentUser === null && <div className="empty">Sign in to see your matches.</div>}
-
-          {currentUser !== null && (
-            <>
-              <div className="toggle-row">
-                <button className={"chip" + (scope === "campus" ? " on" : "")} onClick={() => setScope("campus")}>My campus</button>
-                <button className={"chip" + (scope === "all" ? " on" : "")} onClick={() => setScope("all")}>All campuses</button>
-              </div>
-
-              {loading && <Loading label="Finding your matches..." />}
-
-              {!loading && matches.length === 0 && (
-                <div className="empty">
-                  <svg className="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
-                  <p>No matches here yet. Try "All campuses" or check back once more students join.</p>
-                </div>
-              )}
-
-              {!loading && matches.length > 0 && (
-                <div className="grid">
-                  {matches.map((m) => {
-                    const youGive = overlap(currentUser.offers, m.needs);
-                    const youGet = overlap(m.offers, currentUser.needs);
-                    const id = m.uid || m.email;
-                    const isSaved = savedIds.includes(id);
-                    return (
-                      <div className="card" key={id}>
-                        <button
-                          onClick={() => toggleSave(id)}
-                          aria-label={isSaved ? "Remove from saved" : "Save for later"}
-                          style={{ float: "right", background: "none", border: "none", fontSize: "20px", cursor: "pointer", lineHeight: 1 }}
-                        >
-                          {isSaved ? "★" : "☆"}
-                        </button>
-                        <div className="swap-row">
-                          <div className="swap-person"><div className="match-avatar av-a" style={{ overflow: "hidden" }}>{currentUser.photoURL ? <img src={currentUser.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(currentUser.name)}</div>You</div>
-                          <div className="swap-mid"><svg className="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg></div>
-                          <div className="swap-person"><div className="match-avatar av-b" style={{ overflow: "hidden" }}>{m.photoURL ? <img src={m.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(m.name)}</div>{m.name}</div>
-                        </div>
-                        <p className="match-note">Your <b className="o">{youGive[0]}</b> for their <b className="n">{youGet[0]}</b></p>
-                        <p className="meta">{m.institution}</p>
-                        <ActionButton className="btn btn-navy" onClick={() => openModal(m)}>Propose trade</ActionButton>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </>
+    <PageShell
+      active="matches"
+      title="Your matches"
+      subtitle={subtitle}
+      uid={currentUser ? currentUser.uid : undefined}
+      toast={toast}
+      after={
+        <>
+          {modalTarget && (
+            <ProposeSheet
+              me={currentUser}
+              target={modalTarget}
+              offer={proposeOffer}
+              need={proposeNeed}
+              terms={proposeTerms}
+              error={proposeError}
+              sending={proposeSending}
+              onOffer={setProposeOffer}
+              onNeed={setProposeNeed}
+              onTerms={setProposeTerms}
+              onSend={sendProposal}
+              onClose={closeModal}
+            />
           )}
-        </div>
-
-        {toast && <div className="toast-matches show">{toast}</div>}
-      </div>
-
-      {modalTarget && (
-        <div style={{ display: "flex", position: "fixed", inset: 0, background: "rgba(4,56,115,0.45)", zIndex: 300, alignItems: "center", justifyContent: "center", padding: "20px" }}>
-          <div style={{ background: "var(--card)", borderRadius: "16px", padding: "20px", width: "100%", maxWidth: "380px" }}>
-            <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "16px", fontWeight: 800, marginBottom: "14px" }}>Propose a swap with {modalTarget.name}</p>
-
-            <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#0F6E56", marginBottom: "6px" }}>YOUR SKILL</label>
-            <select style={{ width: "100%", border: "1.5px solid var(--line)", borderRadius: "9px", padding: "11px", fontFamily: "inherit", fontSize: "16px", marginBottom: "14px" }}
-              value={proposeOffer} onChange={(e) => setProposeOffer(e.target.value)}>
-              {currentUser.offers.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-
-            <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#A14E10", marginBottom: "6px" }}>THEIR SKILL</label>
-            <select style={{ width: "100%", border: "1.5px solid var(--line)", borderRadius: "9px", padding: "11px", fontFamily: "inherit", fontSize: "16px", marginBottom: "14px" }}
-              value={proposeNeed} onChange={(e) => setProposeNeed(e.target.value)}>
-              {modalTarget.offers.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-
-            <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "var(--muted)", marginBottom: "6px" }}>TERMS (OPTIONAL)</label>
-            <textarea rows="2" placeholder="e.g. I'll redesign your CV, you fix my laptop."
-              style={{ width: "100%", border: "1.5px solid var(--line)", borderRadius: "9px", padding: "11px", fontFamily: "inherit", fontSize: "16px", resize: "vertical", marginBottom: "6px" }}
-              value={proposeTerms} onChange={(e) => setProposeTerms(e.target.value)} />
-            {proposeError && <p className="error" style={{ display: "block", marginBottom: "8px" }}>{proposeError}</p>}
-
-            <button className="btn btn-navy" onClick={sendProposal} disabled={proposeSending} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-              {proposeSending && <Spinner />}
-              {proposeSending ? "Sending..." : "Send proposal"}
-            </button>
-            <button className="btn" style={{ background: "transparent", color: "var(--muted)", marginTop: "8px" }} onClick={closeModal}>Cancel</button>
-          </div>
+          <SuspendedModal suspension={suspension} onClose={() => setSuspension(null)} />
+          <VerifyEmailModal open={verifyPromptOpen} currentUser={currentUser} onClose={() => setVerifyPromptOpen(false)} />
+        </>
+      }
+    >
+      {checked && currentUser === null && (
+        <div className="bd-empty">
+          Sign in to see your matches.<br /><br />
+          <Link to="/signin" style={{ color: "var(--blue-text)", fontWeight: 700 }}>Sign in</Link>
         </div>
       )}
 
-      <SuspendedModal suspension={suspension} onClose={() => setSuspension(null)} />
+      {currentUser !== null && (
+        <>
+          <div className="bd-tools one">
+            <div className="bd-chips" role="group" aria-label="Where to look">
+              <button type="button" aria-pressed={scope === "campus"} onClick={() => setScope("campus")}>My campus</button>
+              <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All campuses</button>
+            </div>
+          </div>
 
-      <VerifyEmailModal
-        open={verifyPromptOpen}
-        currentUser={currentUser}
-        onClose={() => setVerifyPromptOpen(false)}
-      />
-    </div>
+          {loading && <Loading label="Finding your matches..." />}
+
+          {!loading && matches.length === 0 && (
+            <div className="bd-empty">
+              <p>No matches here yet. Try "All campuses" or check back once more students join.</p>
+            </div>
+          )}
+
+          {!loading && matches.length > 0 && (
+            <div className="bd-grid">
+              {matches.map((m) => {
+                const id = personId(m);
+                return (
+                  <MatchCard
+                    key={id}
+                    me={currentUser}
+                    person={m}
+                    showCampus={scope === "all"}
+                    saved={savedIds.includes(id)}
+                    onSave={() => toggleSave(id)}
+                    onPropose={() => openModal(m)}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </PageShell>
   );
 }
 

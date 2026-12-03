@@ -1,20 +1,10 @@
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
   signOut,
 } from "firebase/auth";
 import { auth } from "../firebase.js";
 import { authHeader } from "./authHeader.js";
-
-/* Password reset still goes through Firebase's own sender —
-   only VERIFICATION emails moved to our custom SES pipeline
-   (Nigerian networks were flagging Firebase's sending domain as
-   spam). `url` becomes a "continue" link shown after Firebase's
-   own reset-password page finishes. */
-const actionCodeSettings = {
-  url: "https://campusbarter.online/signin",
-};
 
 const FRIENDLY = {
   "auth/email-already-in-use": "An account with this email already exists. Try signing in instead.",
@@ -48,16 +38,27 @@ export async function signUp(email, password) {
        either way. */
     return { ok: true, user: result.user };
   } catch (error) {
-    return { ok: false, message: friendly(error) };
+    return { ok: false, message: friendly(error), code: error.code };
   }
 }
 
+/* The reset email is sent by our own server (SES, branded sender)
+   and its link opens our own /auth-action page, not Firebase's
+   default page. It answers the same way for an unknown address, so
+   it never reveals which emails have accounts. */
 export async function resetPassword(email) {
   try {
-    await sendPasswordResetEmail(auth, email, actionCodeSettings);
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, message: friendly(error) };
+    const response = await fetch("/api/send-reset-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ toEmail: email }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.ok === true) return { ok: true };
+    if (response.status === 429) return { ok: false, message: "Too many requests. Try again in a few minutes." };
+    return { ok: false, message: "Couldn't send the reset email. Try again shortly." };
+  } catch {
+    return { ok: false, message: "Network problem. Check your connection and try again." };
   }
 }
 

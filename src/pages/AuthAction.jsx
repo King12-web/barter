@@ -6,6 +6,8 @@ import {
 import { auth } from "../firebase.js";
 import Loading from "../components/Loading.jsx";
 import ActionButton from "../components/ActionButton.jsx";
+import PasswordMeter from "../components/PasswordMeter.jsx";
+import { checkPassword } from "../lib/password.js";
 
 function AuthAction() {
   useEffect(() => { document.title = "Verify | Campus Barter"; }, []);
@@ -48,8 +50,9 @@ function AuthAction() {
 
   async function handleResetSubmit() {
     setResetError("");
-    if (newPassword.length < 6) {
-      setResetError("Password needs at least 6 characters.");
+    const strength = checkPassword(newPassword, { email: resetEmail });
+    if (!strength.valid) {
+      setResetError(strength.message);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -115,12 +118,14 @@ function AuthAction() {
               <p className="hint">Resetting the password for {resetEmail}</p>
 
               <label htmlFor="newPassword">New password</label>
-              <input id="newPassword" type="password" placeholder="At least 6 characters"
+              <input id="newPassword" type="password" placeholder="Create a strong password" autoComplete="new-password"
                 value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              <PasswordMeter result={checkPassword(newPassword, { email: resetEmail })} />
 
               <label htmlFor="confirmPassword">Confirm password</label>
-              <input id="confirmPassword" type="password" placeholder="Type it again"
+              <input id="confirmPassword" type="password" placeholder="Type it again" autoComplete="new-password"
                 value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+              {confirmPassword !== "" && confirmPassword !== newPassword && <p className="error" style={{ display: "block" }}>Passwords don't match.</p>}
 
               {resetError && <p className="error" style={{ display: "block" }}>{resetError}</p>}
 

@@ -1,27 +1,48 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Spinner from "../components/Spinner.jsx";
+import PasswordMeter from "../components/PasswordMeter.jsx";
 import { AuthShell, EyeIcon, LockIcon, MailIcon } from "../components/AuthShell.jsx";
 import { signUp, sendWelcomeEmail } from "../lib/auth.js";
 import { saveProfile } from "../lib/db.js";
+import { checkPassword } from "../lib/password.js";
 import { INSTITUTIONS, INSTITUTION_NAMES } from "../data/institutions.js";
 
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const NIGERIAN_NUMBER = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
+const NAME_SHAPE = /^[\p{L}][\p{L}\p{M}' .-]*$/u;
 const STEP_LABELS = ["Account", "Campus", "Skills"];
 const OFFER_IDEAS = ["cv design", "maths tutoring", "photography", "web design"];
 const MAX_SKILLS = 15;
 const MAX_SKILL_LENGTH = 40;
+
+/* Which input to jump to when a step has a mistake. */
+const FIELD_IDS = { name: "fullName", email: "email", pass: "password", pass2: "password2", inst: "institution", wa: "whatsapp", offers: "offersInput" };
+const STEP_FIELDS = { 1: ["name", "email", "pass", "pass2"], 2: ["inst", "wa"], 3: ["offers", "agree"] };
+
+/* Common slips in the part after the @. */
+const DOMAIN_FIXES = {
+  "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmal.com": "gmail.com", "gamil.com": "gmail.com", "gmail.con": "gmail.com", "gmail.co": "gmail.com", "gmail.cm": "gmail.com",
+  "yahooo.com": "yahoo.com", "yaho.com": "yahoo.com", "yahoo.con": "yahoo.com", "hotmial.com": "hotmail.com", "hotmail.con": "hotmail.com", "outlok.com": "outlook.com", "outlook.con": "outlook.com",
+};
 
 const cleanSkill = (value) => value.trim().toLowerCase();
 
 const Cross = () => <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>;
 const Plus = () => <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
 const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>;
+const Good = () => <svg className="au-good" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>;
+
+function emailSuggestion(email) {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return "";
+  const fixed = DOMAIN_FIXES[email.slice(at + 1).toLowerCase()];
+  return fixed ? email.slice(0, at + 1) + fixed : "";
+}
 
 /* Chip editor: Enter or comma adds a skill, duplicates are ignored,
    everything is lower-cased. */
-function SkillChips({ id, tone, skills, draft, onDraft, onChange, placeholder, bad }) {
+function SkillChips({ id, tone, skills, draft, onDraft, onChange, onTouch, placeholder, bad }) {
   function add(value) {
     const skill = cleanSkill(value).slice(0, MAX_SKILL_LENGTH);
     if (skill && !skills.includes(skill) && skills.length < MAX_SKILLS) onChange([...skills, skill]);
@@ -46,7 +67,9 @@ function SkillChips({ id, tone, skills, draft, onDraft, onChange, placeholder, b
         </span>
       ))}
       <input id={id} type="text" maxLength={MAX_SKILL_LENGTH} placeholder={skills.length ? "Add another skill" : placeholder}
-        value={draft} onChange={(e) => onDraft(e.target.value)} onKeyDown={handleKey} onBlur={() => draft.trim() && add(draft)} />
+        aria-invalid={bad ? "true" : undefined}
+        value={draft} onChange={(e) => onDraft(e.target.value)} onKeyDown={handleKey}
+        onBlur={() => { if (draft.trim()) add(draft); if (onTouch) onTouch(); }} />
     </div>
   );
 }
@@ -67,6 +90,7 @@ function Join() {
   const [password2, setPassword2] = useState("");
   const [showPass1, setShowPass1] = useState(false);
   const [showPass2, setShowPass2] = useState(false);
+  const [serverEmailError, setServerEmailError] = useState("");
 
   // step 2: campus
   const [institution, setInstitution] = useState("");
@@ -80,7 +104,11 @@ function Join() {
   const [offerDraft, setOfferDraft] = useState("");
   const [needDraft, setNeedDraft] = useState("");
 
-  const [errors, setErrors] = useState({});
+  /* A mistake is shown the moment someone leaves a field (touched),
+     and keeps updating live from then on. Pressing Continue shows
+     every mistake on the step at once (tried). */
+  const [touched, setTouched] = useState({});
+  const [tried, setTried] = useState({});
   const [signupError, setSignupError] = useState("");
   const [loadingStage, setLoadingStage] = useState(null); // null | "creating" | "saving"
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -112,6 +140,58 @@ function Join() {
     return () => document.removeEventListener("click", handleDocClick);
   }, []);
 
+  const touch = (key) => setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+
+  /* ---- every rule, worked out from the current values ---- */
+  const strength = checkPassword(password, { email, name: fullName });
+  const pendingOffer = cleanSkill(offerDraft).slice(0, MAX_SKILL_LENGTH);
+  const offerCount = offers.length + (pendingOffer && !offers.includes(pendingOffer) ? 1 : 0);
+  const instValue = institution.trim();
+  const instValid = INSTITUTION_NAMES.includes(instValue) || instValue === "Other";
+  const digits = whatsapp.replace(/\D/g, "");
+  const suggestion = emailSuggestion(email.trim());
+
+  const rules = {
+    name:
+      fullName.trim() === "" ? "Enter your full name."
+        : fullName.trim().length < 2 || !NAME_SHAPE.test(fullName.trim()) ? "Use your real name: letters only, at least 2 characters."
+          : !/\s/.test(fullName.trim()) ? "Add your surname too, so students know who you are."
+            : "",
+    email:
+      email.trim() === "" ? "Enter your email address."
+        : suggestion ? "Did you mean " + suggestion + "?"
+          : !EMAIL_SHAPE.test(email.trim()) ? "That email doesn't look right. It should look like name@example.com."
+            : "",
+    pass: password === "" ? "Create a password." : strength.valid ? "" : strength.message,
+    pass2: password2 === "" ? "Type your password again." : password2 !== password ? "Passwords don't match." : "",
+    inst:
+      instValue === "" ? "Choose your institution. Your board starts there."
+        : !instValid ? "\"" + instValue + "\" isn't on the list. Pick yours from the suggestions, or choose Other."
+          : "",
+    wa:
+      digits === "" ? "Enter your WhatsApp number."
+        : NIGERIAN_NUMBER.test(digits) ? ""
+          : "Enter a real Nigerian mobile number, like 08012345678.",
+    offers: offerCount === 0 ? "Add at least one skill. Everyone brings something." : "",
+    agree: agreedToTerms ? "" : "Please agree to the Terms and Privacy Policy to continue.",
+  };
+
+  /* Which mistakes are visible right now. */
+  function shown(key, forStep) {
+    if (key === "email" && serverEmailError) return serverEmailError;
+    if (!rules[key]) return "";
+    if (key === "pass2") return password2 !== "" || touched.pass2 || tried[forStep] ? rules.pass2 : "";
+    if (key === "wa" && digits.length >= 11) return rules.wa; // clearly finished typing, and wrong
+    if (key === "agree") return tried[forStep] ? rules.agree : "";
+    return touched[key] || tried[forStep] ? rules[key] : "";
+  }
+
+  const isGood = (key) => !shown(key, 0) && !rules[key] && (touched[key] || (key === "pass2" && password2 !== ""));
+
+  function firstProblem(forStep) {
+    return STEP_FIELDS[forStep].find((key) => rules[key]);
+  }
+
   function runInstitutionSearch(value) {
     const term = value.trim().toLowerCase();
     if (term.length < 2) {
@@ -133,55 +213,57 @@ function Join() {
   function pickInstitution(name) {
     setInstitution(name);
     setSuggestOpen(false);
-    setErrors((prev) => ({ ...prev, inst: false }));
+    touch("inst");
   }
 
   function goToStep(n) {
-    setErrors({});
     setSignupError("");
     setSuggestOpen(false);
     setStep(n);
     window.scrollTo(0, 0);
   }
 
-  function next1() {
-    if (website !== "") return;
-    const err = {};
-    if (fullName.trim().length < 2) err.name = true;
-    if (EMAIL_SHAPE.test(email.trim()) === false) err.email = true;
-    if (password.length < 6) err.pass = true;
-    else if (password2 !== password) err.pass2 = true;
-    if (Object.keys(err).length > 0) { setErrors(err); return; }
-    goToStep(2);
-  }
-
-  function next2() {
-    const err = {};
-    const instValue = institution.trim();
-    if (instValue === "" || (INSTITUTION_NAMES.includes(instValue) === false && instValue !== "Other")) err.inst = true;
-    if (NIGERIAN_NUMBER.test(whatsapp.replace(/\D/g, "")) === false) err.wa = true;
-    if (Object.keys(err).length > 0) { setErrors(err); return; }
-    goToStep(3);
+  /* Continue: show every mistake on this step and jump to the first. */
+  function tryContinue(from, to) {
+    if (from === 1 && website !== "") return;
+    setTried((prev) => ({ ...prev, [from]: true }));
+    const problem = firstProblem(from);
+    if (problem) {
+      const target = document.getElementById(FIELD_IDS[problem]);
+      if (target) target.focus();
+      return;
+    }
+    goToStep(to);
   }
 
   async function handleSubmit() {
     setSignupError("");
 
     // Anything typed but not yet added still counts.
-    const draftOffer = cleanSkill(offerDraft).slice(0, MAX_SKILL_LENGTH);
     const draftNeed = cleanSkill(needDraft).slice(0, MAX_SKILL_LENGTH);
-    const finalOffers = draftOffer && !offers.includes(draftOffer) && offers.length < MAX_SKILLS ? [...offers, draftOffer] : offers;
+    const finalOffers = pendingOffer && !offers.includes(pendingOffer) && offers.length < MAX_SKILLS ? [...offers, pendingOffer] : offers;
     const finalNeeds = draftNeed && !needs.includes(draftNeed) && needs.length < MAX_SKILLS ? [...needs, draftNeed] : needs;
     setOffers(finalOffers);
     setNeeds(finalNeeds);
     setOfferDraft("");
     setNeedDraft("");
 
-    const err = {};
-    if (finalOffers.length === 0) err.offers = true;
-    if (agreedToTerms === false) err.agree = true;
-    setErrors(err);
-    if (Object.keys(err).length > 0) return;
+    setTried((prev) => ({ ...prev, 3: true }));
+    if (finalOffers.length === 0 || !agreedToTerms) {
+      const target = document.getElementById(finalOffers.length === 0 ? "offersInput" : "agreeBox");
+      if (target) target.focus();
+      return;
+    }
+
+    // Earlier steps can't have slipped through, but never send a bad value.
+    for (const earlier of [1, 2]) {
+      const problem = firstProblem(earlier);
+      if (problem) {
+        setTried((prev) => ({ ...prev, [earlier]: true }));
+        goToStep(earlier);
+        return;
+      }
+    }
 
     setLoadingStage("creating");
 
@@ -193,16 +275,22 @@ function Join() {
 
     if (result.ok === false) {
       setLoadingStage(null);
+      if (result.code === "auth/email-already-in-use") {
+        // The mistake is on step 1, so take them back to it.
+        setServerEmailError("An account with this email already exists. Sign in instead, or use a different email.");
+        setTried((prev) => ({ ...prev, 1: true }));
+        goToStep(1);
+        return;
+      }
       setSignupError(result.message);
       return;
     }
     createdUser.current = result.user;
 
-    const digits = whatsapp.replace(/\D/g, "");
     const profile = {
       name: fullName.trim(),
       email: email.trim().toLowerCase(),
-      institution: institution.trim(),
+      institution: instValue,
       whatsapp: digits,
       offers: finalOffers,
       needs: finalNeeds,
@@ -241,6 +329,9 @@ function Join() {
   const stepNum = step === "done" ? 4 : step;
   const ideas = OFFER_IDEAS.filter((idea) => !offers.includes(idea)).slice(0, 3);
 
+  const err = (key, forStep) => shown(key, forStep);
+  const fieldClass = (key, forStep) => "au-field" + (err(key, forStep) ? " bad" : isGood(key) ? " ok" : "");
+
   return (
     <AuthShell
       alt={<>Already on the board? <Link to="/signin">Sign in</Link></>}
@@ -277,13 +368,16 @@ function Join() {
           <div className="au-form">
             <div className="au-f">
               <label className="au-l" htmlFor="fullName">Full name</label>
-              <div className={"au-field" + (errors.name ? " bad" : "")}>
+              <div className={fieldClass("name", 1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
                 <input id="fullName" type="text" autoComplete="name" maxLength={60} placeholder="e.g. Adaeze Michael" autoFocus
-                  value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                  aria-invalid={err("name", 1) ? "true" : undefined}
+                  value={fullName} onChange={(e) => setFullName(e.target.value)} onBlur={() => touch("name")} />
+                {isGood("name") && <Good />}
               </div>
-              <p className="au-note">This can't be changed after you join, so make sure it's right.</p>
-              {errors.name && <p className="au-err" role="alert">Enter your name to continue.</p>}
+              {err("name", 1)
+                ? <p className="au-err" role="alert">{err("name", 1)}</p>
+                : <p className="au-note">This can't be changed after you join, so make sure it's right.</p>}
             </div>
 
             <div className="au-hp" aria-hidden="true">
@@ -294,37 +388,50 @@ function Join() {
 
             <div className="au-f">
               <label className="au-l" htmlFor="email">Email address</label>
-              <div className={"au-field" + (errors.email ? " bad" : "")}>
+              <div className={fieldClass("email", 1)}>
                 <MailIcon />
                 <input id="email" type="email" autoComplete="email" placeholder="e.g. adaeze@gmail.com"
-                  value={email} onChange={(e) => setEmail(e.target.value)} />
+                  aria-invalid={err("email", 1) ? "true" : undefined}
+                  value={email} onChange={(e) => { setEmail(e.target.value); setServerEmailError(""); }} onBlur={() => touch("email")} />
+                {isGood("email") && <Good />}
               </div>
-              {errors.email && <p className="au-err" role="alert">Enter a valid email address.</p>}
+              {err("email", 1) && (
+                <p className="au-err" role="alert">
+                  {err("email", 1)}{" "}
+                  {suggestion && !serverEmailError && <button type="button" className="au-fix" onClick={() => { setEmail(suggestion); touch("email"); }}>Use it</button>}
+                  {serverEmailError && <Link className="au-fix" to="/signin">Sign in</Link>}
+                </p>
+              )}
             </div>
 
             <div className="au-f">
               <label className="au-l" htmlFor="password">Password</label>
-              <div className={"au-field" + (errors.pass ? " bad" : "")}>
+              <div className={fieldClass("pass", 1)}>
                 <LockIcon />
-                <input id="password" type={showPass1 ? "text" : "password"} autoComplete="new-password" placeholder="At least 6 characters"
-                  value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input id="password" type={showPass1 ? "text" : "password"} autoComplete="new-password" placeholder="Create a strong password"
+                  aria-invalid={err("pass", 1) ? "true" : undefined}
+                  value={password} onChange={(e) => setPassword(e.target.value)} onBlur={() => touch("pass")} />
+                {isGood("pass") && <Good />}
                 <button type="button" className="au-peekbtn" onClick={() => setShowPass1(!showPass1)} aria-label={showPass1 ? "Hide password" : "Show password"}><EyeIcon /></button>
               </div>
-              {errors.pass && <p className="au-err" role="alert">Password needs at least 6 characters.</p>}
+              <PasswordMeter result={strength} />
+              {err("pass", 1) && <p className="au-err" role="alert">{err("pass", 1)}</p>}
             </div>
 
             <div className="au-f">
               <label className="au-l" htmlFor="password2">Confirm password</label>
-              <div className={"au-field" + (errors.pass2 ? " bad" : "")}>
+              <div className={fieldClass("pass2", 1)}>
                 <LockIcon />
                 <input id="password2" type={showPass2 ? "text" : "password"} autoComplete="new-password" placeholder="Type it again"
-                  value={password2} onChange={(e) => setPassword2(e.target.value)} />
+                  aria-invalid={err("pass2", 1) ? "true" : undefined}
+                  value={password2} onChange={(e) => setPassword2(e.target.value)} onBlur={() => touch("pass2")} />
+                {isGood("pass2") && <Good />}
                 <button type="button" className="au-peekbtn" onClick={() => setShowPass2(!showPass2)} aria-label={showPass2 ? "Hide password" : "Show password"}><EyeIcon /></button>
               </div>
-              {errors.pass2 && <p className="au-err" role="alert">Passwords don't match.</p>}
+              {err("pass2", 1) && <p className="au-err" role="alert">{err("pass2", 1)}</p>}
             </div>
 
-            <div className="au-btns"><button type="button" className="au-btn au-navy" onClick={next1}>Continue</button></div>
+            <div className="au-btns"><button type="button" className="au-btn au-navy" onClick={() => tryContinue(1, 2)}>Continue</button></div>
           </div>
         </div>
       )}
@@ -339,13 +446,16 @@ function Join() {
             <div className="au-f">
               <label className="au-l" htmlFor="institution">Institution</label>
               <div className="au-anchor" ref={suggestBoxRef}>
-                <div className={"au-field" + (errors.inst ? " bad" : "")}>
+                <div className={fieldClass("inst", 2)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18" /><path d="M5 21V9l7-5 7 5v12" /><path d="M9 21v-6h6v6" /></svg>
                   <input id="institution" type="text" autoComplete="off" placeholder="Start typing, e.g. Lagos or YCT"
+                    aria-invalid={err("inst", 2) ? "true" : undefined}
                     value={institution}
                     onChange={(e) => handleInstitutionChange(e.target.value)}
                     onFocus={() => runInstitutionSearch(institution)}
+                    onBlur={() => setTimeout(() => touch("inst"), 220)}
                     onKeyDown={(e) => { if (e.key === "Escape") setSuggestOpen(false); }} />
+                  {isGood("inst") && <Good />}
                 </div>
                 {suggestOpen && (
                   <div className="au-suggest" role="listbox" aria-label="Institutions">
@@ -361,23 +471,26 @@ function Join() {
                   </div>
                 )}
               </div>
-              <p className="au-note">Can't find yours? Type it and pick "Other" from the suggestions.</p>
-              {errors.inst && <p className="au-err" role="alert">Choose an institution from the list. Your board starts there.</p>}
+              {err("inst", 2)
+                ? <p className="au-err" role="alert">{err("inst", 2)}</p>
+                : <p className="au-note">Can't find yours? Type it and pick "Other" from the suggestions.</p>}
             </div>
 
             <div className="au-f">
               <label className="au-l" htmlFor="whatsapp">WhatsApp number</label>
-              <div className={"au-field" + (errors.wa ? " bad" : "")}>
+              <div className={fieldClass("wa", 2)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
                 <input id="whatsapp" type="tel" autoComplete="tel" placeholder="e.g. 08012345678"
-                  value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+                  aria-invalid={err("wa", 2) ? "true" : undefined}
+                  value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} onBlur={() => touch("wa")} />
+                {isGood("wa") && <Good />}
               </div>
-              {errors.wa && <p className="au-err" role="alert">Enter a real Nigerian mobile number (e.g. 08012345678).</p>}
+              {err("wa", 2) && <p className="au-err" role="alert">{err("wa", 2)}</p>}
               <div className="au-trust"><LockIcon /><span>Only shared when you accept a trade. Never on your profile.</span></div>
             </div>
 
             <div className="au-btns">
-              <button type="button" className="au-btn au-navy" onClick={next2}>Continue</button>
+              <button type="button" className="au-btn au-navy" onClick={() => tryContinue(2, 3)}>Continue</button>
               <button type="button" className="au-btn au-quiet" onClick={() => goToStep(1)}>Back</button>
             </div>
           </div>
@@ -394,14 +507,14 @@ function Join() {
             <div className="au-f">
               <label className="au-l" htmlFor="offersInput"><span className="au-dot" style={{ background: "#16a34a" }}></span>Skills you offer</label>
               <SkillChips id="offersInput" tone="au-g" skills={offers} draft={offerDraft} onDraft={setOfferDraft}
-                onChange={(next) => { setOffers(next); setErrors((prev) => ({ ...prev, offers: false })); }}
-                placeholder="e.g. CV design, maths tutoring" bad={errors.offers} />
-              {errors.offers && <p className="au-err" role="alert">Add at least one skill. Everyone brings something.</p>}
+                onChange={setOffers} onTouch={() => touch("offers")}
+                placeholder="e.g. CV design, maths tutoring" bad={!!err("offers", 3)} />
+              {err("offers", 3) && <p className="au-err" role="alert">{err("offers", 3)}</p>}
               {ideas.length > 0 && (
                 <div className="au-ideas">
                   <small>Ideas:</small>
                   {ideas.map((idea) => (
-                    <button type="button" className="au-idea" key={idea} onClick={() => { setOffers([...offers, idea]); setErrors((prev) => ({ ...prev, offers: false })); }}><Plus />{idea}</button>
+                    <button type="button" className="au-idea" key={idea} onClick={() => { setOffers([...offers, idea]); touch("offers"); }}><Plus />{idea}</button>
                   ))}
                 </div>
               )}
@@ -415,13 +528,14 @@ function Join() {
             </div>
 
             <label className="au-agree">
-              <input type="checkbox" checked={agreedToTerms}
-                onChange={(e) => { setAgreedToTerms(e.target.checked); setErrors((prev) => ({ ...prev, agree: false })); }} />
+              <input id="agreeBox" type="checkbox" checked={agreedToTerms}
+                aria-invalid={err("agree", 3) ? "true" : undefined}
+                onChange={(e) => setAgreedToTerms(e.target.checked)} />
               <span>
                 I agree to Campus Barter's <Link to="/terms" target="_blank">Terms of Service</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.
               </span>
             </label>
-            {errors.agree && <p className="au-err" role="alert">Please agree to the Terms and Privacy Policy to continue.</p>}
+            {err("agree", 3) && <p className="au-err" role="alert">{err("agree", 3)}</p>}
 
             <div className="au-btns">
               <button type="button" className="au-btn au-gold" onClick={handleSubmit} disabled={loadingStage !== null}>

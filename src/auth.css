@@ -155,3 +155,9 @@
 
 .au-panel { contain: paint; }
 html:has(.au), body:has(.au) { overflow-x: clip; }
+
+.au-field.ok { border-color: #16a34a; }
+.au-good { width: 18px !important; height: 18px !important; margin-right: 2px; color: #16a34a; stroke-width: 3; }
+.au-fix { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--blue-text); font-size: 13.5px; font-weight: 800; text-decoration: underline; cursor: pointer; display: inline-flex; align-items: center; }
+.au-err .au-fix { min-height: 0; }
+.au-f .pw-meter { margin-top: 2px; }

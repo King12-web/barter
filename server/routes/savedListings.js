@@ -9,10 +9,14 @@ import { Router } from "express";
 import { connectToDatabase } from "../lib/mongodb.js";
 import SavedListing from "../models/SavedListing.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { rateLimited } from "../lib/rateLimit.js";
 
 const router = Router();
 
 router.use(requireAuth);
+router.use(rateLimited({
+  prefix: "saved", key: (req) => req.firebaseUid, max: 150, windowSeconds: 300, failOpen: true,
+}));
 
 const MAX_SAVED = 500;
 const GENERIC_ERROR = "Something went wrong. Try again shortly.";

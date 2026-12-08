@@ -7,14 +7,20 @@
 import { Router } from "express";
 import admin from "../lib/firebaseAdmin.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { rateLimited } from "../lib/rateLimit.js";
 
 const router = Router();
+
+/* Pages call this on load, so the ceiling is generous. */
+const limit = rateLimited({
+  prefix: "ratings", key: (req) => req.firebaseUid, max: 60, windowSeconds: 300, failOpen: true,
+});
 
 function isValidStars(value) {
   return Number.isInteger(value) && value >= 1 && value <= 5;
 }
 
-router.post("/recalculate", requireAuth, async (req, res) => {
+router.post("/recalculate", requireAuth, limit, async (req, res) => {
   try {
     const db = admin.firestore();
     const uid = req.firebaseUid;

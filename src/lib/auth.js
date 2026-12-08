@@ -55,7 +55,7 @@ export async function resetPassword(email) {
     });
     const data = await response.json().catch(() => ({}));
     if (response.ok && data.ok === true) return { ok: true };
-    if (response.status === 429) return { ok: false, message: "Too many requests. Try again in a few minutes." };
+    if (response.status === 429) return { ok: false, message: data.message || "Too many requests. Try again later." };
     return { ok: false, message: "Couldn't send the reset email. Try again shortly." };
   } catch {
     return { ok: false, message: "Network problem. Check your connection and try again." };
@@ -118,6 +118,7 @@ async function requestEmail(path) {
   try {
     const response = await fetch(path, { method: "POST", headers: await authHeader() });
     const data = await response.json();
+    if (response.status === 429) return { ok: false, message: data.message };
     if (data.ok !== true) {
       return { ok: false, message: "Couldn't send the verification email. Try again shortly." };
     }

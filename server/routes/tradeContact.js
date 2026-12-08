@@ -8,11 +8,17 @@
 import { Router } from "express";
 import admin from "../lib/firebaseAdmin.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { rateLimited } from "../lib/rateLimit.js";
 
 const router = Router();
 const db = admin.firestore();
 
-router.get("/:tradeId", requireAuth, async (req, res) => {
+/* One call per accepted trade each time the Trades page opens. */
+const limit = rateLimited({
+  prefix: "contact", key: (req) => req.firebaseUid, max: 120, windowSeconds: 300, failOpen: true,
+});
+
+router.get("/:tradeId", requireAuth, limit, async (req, res) => {
   try {
     const tradeSnap = await db.collection("trades").doc(req.params.tradeId).get();
     if (tradeSnap.exists === false) {

@@ -33,6 +33,22 @@ const resetLimit = rateLimited({
   prefix: "reset", key: (req) => req.body.toEmail.toLowerCase(), max: 1, windowSeconds: 60, quiet: true,
 });
 
+/* Daily ceilings. The one-per-minute limits above stop bursts;
+   these stop someone slowly flooding one inbox all day. Counted
+   per address whether or not it has an account, so the answer
+   reveals nothing about who is registered. */
+const ONE_DAY = 24 * 60 * 60;
+
+const verifyDailyLimit = rateLimited({
+  prefix: "verify-day", key: (req) => req.firebaseUid, max: 5, windowSeconds: ONE_DAY,
+  message: "You've asked for this email several times today. Check your spam folder, or try again tomorrow.",
+});
+
+const resetDailyLimit = rateLimited({
+  prefix: "reset-day", key: (req) => req.body.toEmail.toLowerCase(), max: 5, windowSeconds: ONE_DAY,
+  message: "Too many reset emails for this address today. Check your spam folder, or try again tomorrow.",
+});
+
 async function profileFirstName(uid) {
   const snap = await admin.firestore().collection("profiles").doc(uid).get();
   return safeFirstName(snap.exists ? snap.data().name : "");
@@ -70,9 +86,9 @@ function verificationRoute(buildEmail, label) {
   };
 }
 
-router.post("/send-welcome-email", ipLimit, requireAuth, verifyLimit, verificationRoute(welcomeEmail, "Welcome"));
+router.post("/send-welcome-email", ipLimit, requireAuth, verifyLimit, verifyDailyLimit, verificationRoute(welcomeEmail, "Welcome"));
 
-router.post("/send-verification-email", ipLimit, requireAuth, verifyLimit, verificationRoute(verificationEmail, "Verification"));
+router.post("/send-verification-email", ipLimit, requireAuth, verifyLimit, verifyDailyLimit, verificationRoute(verificationEmail, "Verification"));
 
 /* Has to work signed out — someone who forgot their password
    can't present a token. */
@@ -84,7 +100,7 @@ function requireEmail(req, res, next) {
   next();
 }
 
-router.post("/send-reset-email", ipLimit, requireEmail, resetLimit, async (req, res) => {
+router.post("/send-reset-email", ipLimit, requireEmail, resetLimit, resetDailyLimit, async (req, res) => {
   const { toEmail } = req.body;
   try {
     /* Checked first so an unknown address gets the same answer as

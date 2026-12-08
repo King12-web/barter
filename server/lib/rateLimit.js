@@ -5,8 +5,10 @@
 // parallel requests can't all slip past the same check. Keys are
 // hashed, so any email or IP address is a safe document ID.
 //
-// If the check itself fails, the request is refused: these routes
-// cost money to run and affect sender reputation.
+// If the check itself fails, the request is refused by default:
+// the email routes cost money to run and affect sender
+// reputation. Everyday app routes pass failOpen instead, so a
+// hiccup in the limiter never breaks the app for students.
 // ============================================================
 import { createHash } from "node:crypto";
 import admin from "./firebaseAdmin.js";
@@ -38,13 +40,14 @@ export async function checkRateLimit(key, { max, windowSeconds }) {
 // 200 { skipped: true }, so the response reveals nothing about
 // whether an address is being tracked.
 // ============================================================
-export function rateLimited({ prefix, key, max, windowSeconds, quiet = false }) {
+export function rateLimited({ prefix, key, max, windowSeconds, quiet = false, failOpen = false, message = "Too many requests. Try again later." }) {
   return async function (req, res, next) {
     let allowed;
     try {
       allowed = await checkRateLimit(prefix + ":" + key(req), { max, windowSeconds });
     } catch (error) {
       console.error("Rate-limit check failed:", error);
+      if (failOpen) return next();
       return res.status(503).json({ ok: false, message: "Service busy. Try again shortly." });
     }
 
@@ -52,6 +55,6 @@ export function rateLimited({ prefix, key, max, windowSeconds, quiet = false }) 
 
     console.warn(prefix + " rate limit reached");
     if (quiet) return res.status(200).json({ ok: true, skipped: true });
-    return res.status(429).json({ ok: false, message: "Too many requests. Try again later." });
+    return res.status(429).json({ ok: false, message });
   };
 }

@@ -1459,6 +1459,46 @@ export const INSTITUTIONS = [
   "code": "SU Oku Owa"
  },
  {
+  "name": "SQI College of ICT, Abeokuta",
+  "city": "Abeokuta",
+  "code": "SQI Abeokuta"
+ },
+ {
+  "name": "SQI College of ICT, Abuja",
+  "city": "Abuja",
+  "code": "SQI Abuja"
+ },
+ {
+  "name": "SQI College of ICT, Challenge, Ibadan",
+  "city": "Ibadan",
+  "code": "SQI Challenge"
+ },
+ {
+  "name": "SQI College of ICT, Dugbe, Ibadan",
+  "city": "Ibadan",
+  "code": "SQI Dugbe"
+ },
+ {
+  "name": "SQI College of ICT, Iwo Road, Ibadan",
+  "city": "Ibadan",
+  "code": "SQI Iwo Road"
+ },
+ {
+  "name": "SQI College of ICT, Lagos (Ikeja)",
+  "city": "Ikeja",
+  "code": "SQI Lagos"
+ },
+ {
+  "name": "SQI College of ICT, Ogbomoso",
+  "city": "Ogbomoso",
+  "code": "SQI Ogbomoso"
+ },
+ {
+  "name": "SQI College of ICT, Osogbo",
+  "city": "Osogbo",
+  "code": "SQI Osogbo"
+ },
+ {
   "name": "St. Augustine College of Education (Project Time), Yaba",
   "city": "Yaba",
   "code": "SACE Yaba"

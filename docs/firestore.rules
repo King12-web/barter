@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile(uid) {
+      return get(/databases/$(database)/documents/profiles/$(uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && profile(request.auth.uid).get('isAdmin', false) == true;
+    }
+
+    function isVerified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function notSuspended() {
+      let until = profile(request.auth.uid).get('suspendedUntil', null);
+      return until == null || until < request.time;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    match /profiles/{uid} {
+      allow read: if signedIn();
+
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['name', 'institution', 'offers', 'needs', 'rating', 'trades', 'joined', 'photoURL'])
+        && request.resource.data.get('rating', null) == null
+        && request.resource.data.get('trades', 0) == 0;
+
+      allow update: if
+        (signedIn() && request.auth.uid == uid
+          && changedOnly(['offers', 'needs', 'photoURL']))
+        || (isAdmin() && changedOnly(['suspendedUntil', 'suspensionReason', 'warnedAt', 'warningReason']));
+
+      match /private/contact {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['email', 'whatsapp']);
+      }
+    }
+
+    match /trades/{tradeId} {
+      allow read: if signedIn()
+        && (resource.data.proposerUid == request.auth.uid
+            || resource.data.receiverUid == request.auth.uid
+            || isAdmin());
+
+      allow create: if isVerified() && notSuspended()
+        && request.resource.data.keys().hasOnly(
+             ['proposerUid', 'proposerName', 'proposerPhoto',
+              'receiverUid', 'receiverName', 'receiverPhoto',
+              'offeredSkill', 'requestedSkill', 'terms', 'status',
+              'proposerRating', 'receiverRating', 'createdAt', 'updatedAt'])
+        && request.resource.data.proposerUid == request.auth.uid
+        && request.resource.data.receiverUid != request.auth.uid
+        && request.resource.data.proposerName == profile(request.auth.uid).name
+        && request.resource.data.receiverName == profile(request.resource.data.receiverUid).name
+        && request.resource.data.offeredSkill is string
+        && request.resource.data.requestedSkill is string
+        && request.resource.data.terms is string
+        && request.resource.data.terms.size() <= 2000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.proposerRating == null
+        && request.resource.data.receiverRating == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      function respond() {
+        return resource.data.receiverUid == request.auth.uid
+          && resource.data.status == 'pending'
+          && changedOnly(['status', 'updatedAt'])
+          && (request.resource.data.status == 'declined'
+              || (request.resource.data.status == 'accepted'
+                  && isVerified() && notSuspended()));
+      }
+
+      function complete() {
+        return (resource.data.proposerUid == request.auth.uid
+                || resource.data.receiverUid == request.auth.uid)
+          && resource.data.status == 'accepted'
+          && request.resource.data.status == 'completed'
+          && changedOnly(['status', 'updatedAt']);
+      }
+
+      function rate(uidField, ratingField) {
+        return resource.data[uidField] == request.auth.uid
+          && resource.data.status == 'completed'
+          && changedOnly([ratingField, 'updatedAt'])
+          && resource.data.get(ratingField, null) == null
+          && request.resource.data[ratingField] is int
+          && request.resource.data[ratingField] >= 1
+          && request.resource.data[ratingField] <= 5;
+      }
+
+      allow update: if signedIn()
+        && request.resource.data.updatedAt == request.time
+        && (respond()
+            || complete()
+            || rate('proposerUid', 'proposerRating')
+            || rate('receiverUid', 'receiverRating'));
+    }
+
+    match /activity/{entryId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && (request.resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    match /reports/{reportId} {
+      function trade() {
+        return get(/databases/$(database)/documents/trades/$(request.resource.data.tradeId)).data;
+      }
+
+      allow create: if signedIn()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reportedUid != request.auth.uid
+        && request.auth.uid in [trade().proposerUid, trade().receiverUid]
+        && request.resource.data.reportedUid in [trade().proposerUid, trade().receiverUid]
+        && request.resource.data.status == 'open';
+      allow read: if isAdmin();
+      allow update: if isAdmin() && changedOnly(['status', 'action', 'resolvedAt']);
+    }
+
+    match /suggestions/{suggestionId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == profile(request.auth.uid).name
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 5000
+        && request.resource.data.status == 'new';
+      allow read: if isAdmin();
+      allow update: if isAdmin() && changedOnly(['status']);
+    }
+
+    // One "help" and one "appeal" conversation per student, with the
+    // ID <uid>_help or <uid>_appeal.
+    match /supportThreads/{threadId} {
+      function isMine() {
+        return threadId == request.auth.uid + '_help' || threadId == request.auth.uid + '_appeal';
+      }
+
+      function canAppeal() {
+        return profile(request.auth.uid).get('suspendedUntil', null) != null
+          || profile(request.auth.uid).get('warnedAt', null) != null;
+      }
+
+      function validThread() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['userUid', 'userName', 'type', 'status', 'lastMessage',
+                 'lastMessageAt', 'lastSenderRole', 'userUnread', 'adminUnread', 'createdAt'])
+          && data.type in ['help', 'appeal']
+          && threadId == data.userUid + '_' + data.type
+          && data.userName == profile(data.userUid).name
+          && data.status == 'open'
+          && data.lastMessage is string && data.lastMessage.size() <= 120
+          && data.lastMessageAt == request.time
+          && data.createdAt == request.time;
+      }
+
+      allow read: if signedIn() && (isMine() || isAdmin());
+
+      allow create: if signedIn() && validThread()
+        && ((isMine()
+              && request.resource.data.lastSenderRole == 'user'
+              && request.resource.data.adminUnread == true
+              && request.resource.data.userUnread == false
+              && (request.resource.data.type == 'help' || canAppeal()))
+            || (isAdmin() && request.resource.data.lastSenderRole == 'admin'));
+
+      // Student: mark replies read.
+      function markRead() {
+        return changedOnly(['userUnread']) && request.resource.data.userUnread == false;
+      }
+
+      // Student: summary of a new message, at most one per second.
+      function studentSends() {
+        let data = request.resource.data;
+        return changedOnly(['lastMessage', 'lastMessageAt', 'lastSenderRole',
+                 'userUnread', 'adminUnread', 'status'])
+          && data.lastSenderRole == 'user'
+          && data.adminUnread == true
+          && data.status == 'open'
+          && data.lastMessage is string && data.lastMessage.size() <= 120
+          && data.lastMessageAt == request.time
+          && request.time > resource.data.lastMessageAt + duration.value(1, 's');
+      }
+
+      allow update: if signedIn()
+        && ((isMine() && (markRead() || studentSends()))
+            || (isAdmin() && changedOnly(['lastMessage', 'lastMessageAt', 'lastSenderRole',
+                  'userUnread', 'adminUnread', 'status'])
+                && request.resource.data.status in ['open', 'resolved']));
+
+      match /messages/{messageId} {
+        allow read: if signedIn() && (isMine() || isAdmin());
+
+        // Must arrive together with the thread summary (same batch).
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['senderUid', 'senderRole', 'text', 'createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && ((request.resource.data.senderRole == 'user' && isMine())
+              || (request.resource.data.senderRole == 'admin' && isAdmin()))
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/supportThreads/$(threadId)).data.lastMessageAt == request.time;
+      }
+    }
+
+    // Chat between the two students on one trade.
+    match /tradeChats/{tradeId} {
+      function trade() {
+        return get(/databases/$(database)/documents/trades/$(tradeId)).data;
+      }
+
+      function isParty() {
+        return request.auth.uid in [trade().proposerUid, trade().receiverUid];
+      }
+
+      function myField() {
+        return resource.data.proposerUid == request.auth.uid ? 'proposerUnread' : 'receiverUnread';
+      }
+
+      function theirField() {
+        return resource.data.proposerUid == request.auth.uid ? 'receiverUnread' : 'proposerUnread';
+      }
+
+      allow get: if signedIn()
+        && (isParty() || (isAdmin() && resource != null && resource.data.reported == true));
+      allow list: if signedIn()
+        && (resource.data.proposerUid == request.auth.uid || resource.data.receiverUid == request.auth.uid);
+
+      // First message: the trade must be accepted.
+      allow create: if signedIn() && notSuspended() && isParty() && trade().status == 'accepted'
+        && request.resource.data.keys().hasOnly(['proposerUid', 'receiverUid', 'lastMessage',
+             'lastMessageAt', 'lastSenderUid', 'proposerUnread', 'receiverUnread', 'reported'])
+        && request.resource.data.proposerUid == trade().proposerUid
+        && request.resource.data.receiverUid == trade().receiverUid
+        && request.resource.data.lastSenderUid == request.auth.uid
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 120
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.proposerUnread + request.resource.data.receiverUnread == 1
+        && request.resource.data[request.auth.uid == trade().proposerUid ? 'proposerUnread' : 'receiverUnread'] == 0
+        && request.resource.data.reported == false;
+
+      // A new message: at most one per second from the same person.
+      function sends() {
+        return notSuspended() && trade().status == 'accepted'
+          && changedOnly(['lastMessage', 'lastMessageAt', 'lastSenderUid', 'proposerUnread', 'receiverUnread'])
+          && request.resource.data.lastSenderUid == request.auth.uid
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() <= 120
+          && request.resource.data.lastMessageAt == request.time
+          && (resource.data.lastSenderUid != request.auth.uid
+              || request.time > resource.data.lastMessageAt + duration.value(1, 's'))
+          && request.resource.data[myField()] == 0
+          && request.resource.data[theirField()] == resource.data[theirField()] + 1;
+      }
+
+      function marksRead() {
+        return changedOnly([myField()]) && request.resource.data[myField()] == 0;
+      }
+
+      // Reporting opens the chat to admins. It cannot be undone.
+      function reports() {
+        return changedOnly(['reported']) && request.resource.data.reported == true;
+      }
+
+      allow update: if signedIn()
+        && (resource.data.proposerUid == request.auth.uid || resource.data.receiverUid == request.auth.uid)
+        && (sends() || marksRead() || reports());
+
+      match /messages/{messageId} {
+        function chat() {
+          return get(/databases/$(database)/documents/tradeChats/$(tradeId)).data;
+        }
+
+        allow read: if signedIn() && (isParty() || (isAdmin() && chat().reported == true));
+
+        // Must arrive together with the chat summary (same batch).
+        allow create: if signedIn() && notSuspended() && isParty() && trade().status == 'accepted'
+          && request.resource.data.keys().hasOnly(['senderUid', 'text', 'createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/tradeChats/$(tradeId)).data.lastMessageAt == request.time;
+      }
+    }
+  }
+}

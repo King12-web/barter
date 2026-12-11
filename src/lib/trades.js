@@ -10,13 +10,7 @@ export async function proposeTrade(proposer, receiver, offeredSkill, requestedSk
   }
   try {
     const tradeDoc = {
-      /* No proposerWhatsapp/receiverWhatsapp here anymore — those
-         used to be copied onto this document at proposal time,
-         which meant both parties could read each other's contact
-         info immediately via the Firestore SDK, before anyone
-         accepted anything. getTradeContact() below replaces this,
-         fetched through a backend check that enforces status ===
-         "accepted" before returning anything. */
+      /* No phone numbers on a trade: students talk in the app's own chat. */
       proposerUid: proposer.uid, proposerName: proposer.name,
       proposerPhoto: proposer.photoURL || null,
       receiverUid: receiver.uid, receiverName: receiver.name,
@@ -83,27 +77,6 @@ export async function rateTrade(tradeId, raterRole, stars) {
     return { ok: true };
   } catch (error) {
     return { ok: false, message: "Something went wrong saving that rating." };
-  }
-}
-
-/* ============================================================
-   Fetches the OTHER party's contact info for an accepted trade,
-   through the Express backend (server/routes/tradeContact.js) —
-   never read directly from Firestore, since that's exactly the
-   path that used to leak this early. Returns null on any failure
-   (trade not accepted yet, not your trade, network issue, etc.)
-   rather than throwing, since callers just want "show the button
-   or don't."
-   ============================================================ */
-export async function getTradeContact(tradeId) {
-  try {
-    const response = await fetch(`/api/trade-contact/${encodeURIComponent(tradeId)}`, {
-      headers: await authHeader(),
-    });
-    const data = await response.json();
-    return data.ok ? { whatsapp: data.whatsapp } : null;
-  } catch (error) {
-    return null;
   }
 }
 

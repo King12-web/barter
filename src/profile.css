@@ -55,15 +55,6 @@
 .pf-sug:hover { background: #eef4fc; }
 .pf-sug .bd-icon { width: 14px; height: 14px; }
 
-/* ---------------- whatsapp ---------------- */
-.pf-field { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1.5px solid #d5deea; border-radius: 14px; color: var(--muted); transition: border-color 0.2s; }
-.pf-field:focus-within { border-color: var(--blue); }
-.pf-field.bad { border-color: #e11d48; }
-.pf-field input { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 16px; }
-.pf-err { color: #be123c; font-size: 13px; font-weight: 600; }
-.pf-lock { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #f1f6fd; color: #34527a; font-size: 13px; line-height: 1.55; }
-.pf-lock .bd-icon { width: 17px; height: 17px; margin-top: 1px; }
-
 /* ---------------- preview ---------------- */
 .pf-preview { gap: 14px; }
 .pf-tag { align-self: flex-start; padding: 5px 11px; border-radius: 999px; background: #e1eefe; color: var(--blue-text); font-size: 11px; font-weight: 800; letter-spacing: 0.04em; }

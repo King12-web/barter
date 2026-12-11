@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import ModerationForm from "./ModerationForm.jsx";
 import BackToList from "./BackToList.jsx";
+import ReportedChat from "./ReportedChat.jsx";
 import { REASON_LABELS } from "../../lib/reports.js";
 import { threadIdFor } from "../../lib/support.js";
 import { text, formatDateTime } from "../../lib/safe.js";
@@ -65,6 +66,8 @@ function Reports() {
                 <p className="muted">Trade status: {text(trade.status, "unknown")} · Terms: {text(trade.terms, "none")}</p>
               </div>
             ) : <p className="muted">The related trade couldn't be found.</p>}
+
+            {trade && <ReportedChat key={trade.id} tradeId={trade.id} nameOf={nameOf} />}
 
             {selected.status !== "open" ? (
               <p className="admin-notice">Reviewed{selected.action ? ` — ${selected.action}` : ""}.</p>

@@ -221,3 +221,27 @@ html:has(.bd-page), body:has(.bd-page), html:has(.au), body:has(.au) { overflow-
 .bd-report { min-height: 44px; border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; }
 
 .bd-trust { padding: 3px 9px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-size: 11px; font-weight: 800; }
+
+/* ---------------- trade chat ---------------- */
+.bd-tc.selected { border-color: var(--navy); box-shadow: 0 10px 24px rgba(4, 56, 115, 0.14); }
+.bd-split { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bd-split .bd-trades { grid-template-columns: minmax(0, 1fr); }
+.bd-chat { position: sticky; top: 86px; margin: 0; padding: 0; scroll-margin-bottom: 16px; display: flex; flex-direction: column; height: calc(100vh - 106px); height: calc(100dvh - 106px); min-height: 440px; overflow: hidden; border: 1px solid #e1e8f2; border-radius: 20px; background: #ffffff; }
+.bd-chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #e1e8f2; }
+.bd-chat-who { flex: 1; min-width: 0; }
+.bd-chat-who h2 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-chat-who p { color: var(--muted); font-size: 12.5px; }
+.bd-chat-ib { width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #f4f7fb; color: var(--navy); }
+.bd-chat-deal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: #fff8dc; color: #4d3b00; font-size: 13px; }
+.bd .bd-chat-deal .bd-outline { min-height: 44px; padding: 0 16px; font-size: 13px; }
+.bd-chat-sys { align-self: center; flex-shrink: 0; max-width: 330px; padding: 8px 12px; border-radius: 12px; background: #e8eef7; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.bd-chat .chat-bubble { flex-shrink: 0; }
+.bd-chat-quick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; padding: 10px 12px 0; }
+.bd-chat-quick button { min-height: 44px; padding: 0 14px; white-space: nowrap; border: 1.5px dashed #9fb4d1; border-radius: 99px; background: #ffffff; color: var(--navy); font-size: 13px; font-weight: 600; }
+.bd-chat .chat-form { border-top: 0; }
+.bd-chat-closed { padding: 16px; border-top: 1px solid #e1e8f2; color: var(--muted); font-size: 13.5px; text-align: center; }
+@media (max-width: 900px) {
+  .bd-split { display: block; }
+  /* Phones: the conversation takes the whole screen. */
+  .bd-chat { position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: 100vh; height: 100dvh; min-height: 0; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

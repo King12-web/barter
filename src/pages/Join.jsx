@@ -9,7 +9,6 @@ import { checkPassword } from "../lib/password.js";
 import { INSTITUTIONS, INSTITUTION_NAMES } from "../data/institutions.js";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const NIGERIAN_NUMBER = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
 const NAME_SHAPE = /^[\p{L}][\p{L}\p{M}' .-]*$/u;
 const STEP_LABELS = ["Account", "Campus", "Skills"];
 const OFFER_IDEAS = ["cv design", "maths tutoring", "photography", "web design"];
@@ -17,8 +16,8 @@ const MAX_SKILLS = 15;
 const MAX_SKILL_LENGTH = 40;
 
 /* Which input to jump to when a step has a mistake. */
-const FIELD_IDS = { name: "fullName", email: "email", pass: "password", pass2: "password2", inst: "institution", wa: "whatsapp", offers: "offersInput" };
-const STEP_FIELDS = { 1: ["name", "email", "pass", "pass2"], 2: ["inst", "wa"], 3: ["offers", "agree"] };
+const FIELD_IDS = { name: "fullName", email: "email", pass: "password", pass2: "password2", inst: "institution", offers: "offersInput" };
+const STEP_FIELDS = { 1: ["name", "email", "pass", "pass2"], 2: ["inst"], 3: ["offers", "agree"] };
 
 /* Common slips in the part after the @. */
 const DOMAIN_FIXES = {
@@ -94,7 +93,6 @@ function Join() {
 
   // step 2: campus
   const [institution, setInstitution] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
   const [suggestHits, setSuggestHits] = useState([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
 
@@ -148,7 +146,6 @@ function Join() {
   const offerCount = offers.length + (pendingOffer && !offers.includes(pendingOffer) ? 1 : 0);
   const instValue = institution.trim();
   const instValid = INSTITUTION_NAMES.includes(instValue) || instValue === "Other";
-  const digits = whatsapp.replace(/\D/g, "");
   const suggestion = emailSuggestion(email.trim());
 
   const rules = {
@@ -168,10 +165,6 @@ function Join() {
       instValue === "" ? "Choose your institution. Your board starts there."
         : !instValid ? "\"" + instValue + "\" isn't on the list. Pick yours from the suggestions, or choose Other."
           : "",
-    wa:
-      digits === "" ? "Enter your WhatsApp number."
-        : NIGERIAN_NUMBER.test(digits) ? ""
-          : "Enter a real Nigerian mobile number, like 08012345678.",
     offers: offerCount === 0 ? "Add at least one skill. Everyone brings something." : "",
     agree: agreedToTerms ? "" : "Please agree to the Terms and Privacy Policy to continue.",
   };
@@ -181,7 +174,6 @@ function Join() {
     if (key === "email" && serverEmailError) return serverEmailError;
     if (!rules[key]) return "";
     if (key === "pass2") return password2 !== "" || touched.pass2 || tried[forStep] ? rules.pass2 : "";
-    if (key === "wa" && digits.length >= 11) return rules.wa; // clearly finished typing, and wrong
     if (key === "agree") return tried[forStep] ? rules.agree : "";
     return touched[key] || tried[forStep] ? rules[key] : "";
   }
@@ -291,7 +283,6 @@ function Join() {
       name: fullName.trim(),
       email: email.trim().toLowerCase(),
       institution: instValue,
-      whatsapp: digits,
       offers: finalOffers,
       needs: finalNeeds,
       rating: null,
@@ -476,18 +467,7 @@ function Join() {
                 : <p className="au-note">Can't find yours? Type it and pick "Other" from the suggestions.</p>}
             </div>
 
-            <div className="au-f">
-              <label className="au-l" htmlFor="whatsapp">WhatsApp number</label>
-              <div className={fieldClass("wa", 2)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
-                <input id="whatsapp" type="tel" autoComplete="tel" placeholder="e.g. 08012345678"
-                  aria-invalid={err("wa", 2) ? "true" : undefined}
-                  value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} onBlur={() => touch("wa")} />
-                {isGood("wa") && <Good />}
-              </div>
-              {err("wa", 2) && <p className="au-err" role="alert">{err("wa", 2)}</p>}
-              <div className="au-trust"><LockIcon /><span>Only shared when you accept a trade. Never on your profile.</span></div>
-            </div>
+            <div className="au-trust"><LockIcon /><span>You'll chat with trade partners inside Campus Barter. No phone number needed.</span></div>
 
             <div className="au-btns">
               <button type="button" className="au-btn au-navy" onClick={() => tryContinue(2, 3)}>Continue</button>

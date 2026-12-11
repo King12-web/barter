@@ -35,8 +35,8 @@ function Terms() {
           <h2 style={{ fontSize: "17px", fontWeight: 700, margin: "28px 0 10px" }}>4. Trading skills</h2>
           <p>Trades are agreements between you and another student. Campus Barter provides the tools to find matches, propose trades, and rate each other afterward, but the terms of any individual trade are between the two people involved. We encourage clear communication and following through on what you agree to.</p>
 
-          <h2 style={{ fontSize: "17px", fontWeight: 700, margin: "28px 0 10px" }}>5. Your WhatsApp number</h2>
-          <p>Your WhatsApp number is never shown on your public profile. It's only shared with another student once you've both accepted a trade together, so you can coordinate directly.</p>
+          <h2 style={{ fontSize: "17px", fontWeight: 700, margin: "28px 0 10px" }}>5. Chatting with other students</h2>
+          <p>A private chat opens when a trade is accepted, so the two of you can coordinate. Keep it respectful and about your trade. If a trade is reported, our admins may read its chat, and may warn or suspend accounts that misuse it.</p>
 
           <h2 style={{ fontSize: "17px", fontWeight: 700, margin: "28px 0 10px" }}>6. Ratings and conduct</h2>
           <p>After a completed trade, both people can rate each other. These ratings and your trade history are visible on your public profile. We expect users to trade fairly, communicate honestly, and treat each other with respect. We may suspend or remove accounts that don't follow this.</p>

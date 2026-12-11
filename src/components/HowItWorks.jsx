@@ -34,7 +34,7 @@ function HowItWorks() {
           <div className="step-card">
             <p className="num n4">04</p>
             <h3>Trade, learn, rate</h3>
-            <p>Link up on WhatsApp, get it done, rate each other. Reputation is earned.</p>
+            <p>Chat in the app, get it done, rate each other. Reputation is earned.</p>
           </div>
         </div>
       </div>

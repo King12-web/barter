@@ -1,24 +1,10 @@
 import Avatar from "./Avatar.jsx";
 import ActionButton from "../ActionButton.jsx";
-import Spinner from "../Spinner.jsx";
 import { StarIcon } from "./Icons.jsx";
 import { text } from "../../lib/safe.js";
 
 function myRole(trade, uid) {
   return trade.proposerUid === uid ? "proposer" : "receiver";
-}
-
-/* The WhatsApp number comes from getTradeContact(), fetched only once
-   a trade is accepted. It is never stored on the trade document. */
-function whatsappLink(trade, role, contactWhatsapp) {
-  const theirName = role === "proposer" ? trade.receiverName : trade.proposerName;
-  const mySkill = role === "proposer" ? trade.offeredSkill : trade.requestedSkill;
-  const theirSkill = role === "proposer" ? trade.requestedSkill : trade.offeredSkill;
-  const message = `Hi ${theirName}! Campus Barter match: my ${mySkill} for your ${theirSkill}. When works for you?`;
-
-  let digits = String(contactWhatsapp).replace(/\D/g, "");
-  if (digits.charAt(0) === "0") digits = "234" + digits.slice(1);
-  return "https://wa.me/" + digits + "?text=" + encodeURIComponent(message);
 }
 
 function Stars({ tradeId, selected, onPick }) {
@@ -33,7 +19,9 @@ function Stars({ tradeId, selected, onPick }) {
   );
 }
 
-function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, onComplete, onRate, pendingStar, onPickStar, onReport }) {
+const ChatIcon = () => <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>;
+
+function TradeCard({ trade, uid, unread = 0, hasChat, selected, onChat, onAccept, onDecline, onComplete, onRate, pendingStar, onPickStar, onReport }) {
   const role = myRole(trade, uid);
   const theirName = text(role === "proposer" ? trade.receiverName : trade.proposerName, "Student");
   const theirPhoto = role === "proposer" ? trade.receiverPhoto : trade.proposerPhoto;
@@ -47,7 +35,7 @@ function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, o
   const alreadyRated = trade[myRatingField] !== null && trade[myRatingField] !== undefined;
 
   return (
-    <article className="bd-card bd-tc">
+    <article className={"bd-card bd-tc" + (selected ? " selected" : "")}>
       <div className="bd-who">
         <Avatar person={{ name: theirName, photoURL: theirPhoto, uid: role === "proposer" ? trade.receiverUid : trade.proposerUid }} />
         <div>
@@ -77,24 +65,17 @@ function TradeCard({ trade, uid, contact, onRetryContact, onAccept, onDecline, o
 
       {status === "accepted" && (
         <>
-          {contact === undefined && (
-            <p className="bd-wait" role="status"><Spinner /> Loading contact details...</p>
-          )}
-          {contact !== undefined && !contact?.whatsapp && (
-            <>
-              <p className="bd-wait">Contact details aren't available right now.</p>
-              <button type="button" className="bd-outline" onClick={() => onRetryContact(trade.id)}>Try again</button>
-            </>
-          )}
-          {contact?.whatsapp && (
-            <a className="bd-green" href={whatsappLink(trade, role, contact.whatsapp)} target="_blank" rel="noopener noreferrer">
-              <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
-              Chat on WhatsApp
-            </a>
-          )}
+          <button type="button" className="bd-primary" onClick={() => onChat(trade.id)}>
+            <ChatIcon />{unread > 0 ? "New messages" : "Chat"}
+            {unread > 0 && <span className="trade-badge">{unread > 9 ? "9+" : unread}</span>}
+          </button>
           <ActionButton className="bd-outline" onClick={() => onComplete(trade.id)}>Mark completed</ActionButton>
           <button type="button" className="bd-report" onClick={() => onReport(trade)}>Report an issue with this trade</button>
         </>
+      )}
+
+      {status === "completed" && hasChat && (
+        <button type="button" className="bd-outline" onClick={() => onChat(trade.id)}><ChatIcon />View chat</button>
       )}
 
       {status === "completed" && (

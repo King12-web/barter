@@ -20,7 +20,7 @@ export function AuthShell({ alt, pitch, panelExtra, safe = true, children }) {
           {safe && (
             <p className="au-safe">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-              <span>Your WhatsApp number stays private until you and another student both accept a trade.</span>
+              <span>Chat opens only after you and another student both accept a trade.</span>
             </p>
           )}
         </section>

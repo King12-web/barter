@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import PageShell from "../components/board/PageShell.jsx";
 import TradeCard from "../components/board/TradeCard.jsx";
+import TradeChat from "../components/board/TradeChat.jsx";
+import { useMyChats, unreadFor } from "../lib/tradeChat.js";
 import {
-  getMyTrades, acceptTrade, declineTrade, completeTrade, rateTrade, recalcMyRating, getTradeContact,
+  getMyTrades, acceptTrade, declineTrade, completeTrade, rateTrade, recalcMyRating,
 } from "../lib/trades.js";
 import { isEmailVerified } from "../lib/auth.js";
 import VerifyEmailModal from "../components/VerifyEmailModal.jsx";
@@ -20,7 +22,7 @@ function Trades() {
   const [tradesLoading, setTradesLoading] = useState(true);
   const [tab, setTab] = useState("active");
   const [pendingStars, setPendingStars] = useState({});
-  const [contacts, setContacts] = useState({});
+  const [searchParams, setSearchParams] = useSearchParams();
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
 
@@ -47,37 +49,6 @@ function Trades() {
     loadTrades();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
-
-  /* Fetch the other party's contact info for every accepted trade
-     we don't already have it for — once per trade, not on every
-     render (the "id in contacts" check covers a null result too,
-     so a trade whose contact fetch genuinely came back empty
-     isn't retried forever). */
-  useEffect(() => {
-    const acceptedIds = allTrades.filter((t) => t.status === "accepted").map((t) => t.id);
-    const missing = acceptedIds.filter((id) => !(id in contacts));
-    if (missing.length === 0) return;
-
-    missing.forEach((id) => {
-      getTradeContact(id).then((contact) => {
-        setContacts((prev) => ({ ...prev, [id]: contact }));
-      });
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allTrades]);
-
-  /* Clearing the entry first puts the card back into its
-     "Loading..." state while the retry is in flight. */
-  function retryContact(id) {
-    setContacts((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
-    getTradeContact(id).then((contact) => {
-      setContacts((prev) => ({ ...prev, [id]: contact }));
-    });
-  }
 
   function showToast(message) {
     setToast(message);
@@ -133,6 +104,15 @@ function Trades() {
         ? (waitingOnMe === 1 ? "1 proposal is waiting for your answer." : waitingOnMe + " proposals are waiting for your answer.")
         : activeCount === 0 ? "No active trades right now." : activeCount + (activeCount === 1 ? " active trade." : " active trades.");
 
+  /* The open conversation lives in the address bar, so the phone's
+     back button closes it. */
+  const chats = useMyChats(currentUser ? currentUser.uid : null);
+  const chatTrade = allTrades.find(
+    (t) => t.id === searchParams.get("chat") && (t.status === "accepted" || t.status === "completed")
+  ) || null;
+  const openChat = (id) => setSearchParams({ chat: id }, { replace: chatTrade !== null });
+  const closeChat = () => setSearchParams({}, { replace: true });
+
   return (
     <PageShell
       active="trades"
@@ -176,17 +156,25 @@ function Trades() {
               <p>{tab === "active" ? "No active trades. Propose a swap from the board to get started." : "No completed trades yet."}</p>
             </div>
           ) : (
+            <div className={chatTrade ? "bd-split" : ""}>
             <div className="bd-grid bd-trades">
               {filtered.map((t) => (
                 <TradeCard
                   key={t.id} trade={t} uid={currentUser.uid}
-                  contact={contacts[t.id]}
-                  onRetryContact={retryContact}
+                  unread={unreadFor(chats[t.id], currentUser.uid)}
+                  hasChat={chats[t.id] !== undefined}
+                  selected={chatTrade?.id === t.id}
+                  onChat={openChat}
                   onAccept={handleAccept} onDecline={handleDecline} onComplete={handleComplete}
                   onRate={handleRate} pendingStar={pendingStars[t.id]} onPickStar={handlePickStar}
                   onReport={(trade) => setReportTarget(trade)}
                 />
               ))}
+            </div>
+            {chatTrade && (
+              <TradeChat key={chatTrade.id} trade={chatTrade} uid={currentUser.uid}
+                onClose={closeChat} onComplete={handleComplete} onReport={(trade) => setReportTarget(trade)} />
+            )}
             </div>
           )}
         </>

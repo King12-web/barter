@@ -19,7 +19,6 @@ import { fileURLToPath } from "url";
 import express from "express";
 import emailRoutes from "./routes/email.js";
 import savedListingsRoutes from "./routes/savedListings.js";
-import tradeContactRoutes from "./routes/tradeContact.js";
 import ratingRoutes from "./routes/ratings.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +42,6 @@ app.set("views", path.join(__dirname, "views"));
 app.use(express.json({ limit: "10kb" }));
 app.use("/api", emailRoutes);
 app.use("/api/saved-listings", savedListingsRoutes);
-app.use("/api/trade-contact", tradeContactRoutes);
 app.use("/api/ratings", ratingRoutes);
 
 // Anything under /api that isn't one of the routes above —

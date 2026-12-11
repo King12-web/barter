@@ -20,6 +20,7 @@ import {
   SearchIcon, CampusIcon, BoltIcon,
 } from "../components/board/Icons.jsx";
 import "../board.css";
+import TradeBadge from "../components/board/TradeBadge.jsx";
 
 const IN_PERSON = [
   "laptop repair", "phone repair", "haircut", "barbing",
@@ -281,7 +282,7 @@ function Dashboard() {
             <div className="bd-nav" role="navigation" aria-label="Main">
               {NAV.map(({ key, label, path, Icon }) => (
                 <button key={key} type="button" className={key === "board" ? "on" : ""} aria-current={key === "board" ? "page" : undefined} onClick={() => navigate(path)}>
-                  <Icon />{label}
+                  <Icon />{label}{key === "trades" && <TradeBadge />}
                 </button>
               ))}
             </div>
@@ -428,7 +429,7 @@ function Dashboard() {
         <div className="bd-dock" role="navigation" aria-label="Sections">
           {NAV.map(({ key, label, path, Icon }) => (
             <button key={key} type="button" className={key === "board" ? "on" : ""} aria-current={key === "board" ? "page" : undefined} onClick={() => navigate(path)}>
-              <Icon />{label}
+              <Icon />{label}{key === "trades" && <TradeBadge />}
             </button>
           ))}
         </div>

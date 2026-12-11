@@ -58,7 +58,7 @@ function WhyUs() {
                 </svg>
               </div>
               <h3>Private by default</h3>
-              <p>Your WhatsApp number is only shared when you accept a trade.</p>
+              <p>Chat opens only when you accept a trade. No phone number needed.</p>
             </div>
           </div>
         </div>

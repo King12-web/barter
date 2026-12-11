@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { submitReport, REASONS } from "../lib/reports.js";
 import ActionButton from "./ActionButton.jsx";
+import { markChatReported } from "../lib/tradeChat.js";
 
 function ReportModal({ open, trade, reporterUid, onClose }) {
   const [reason, setReason] = useState(REASONS[0].value);
@@ -24,6 +25,7 @@ function ReportModal({ open, trade, reporterUid, onClose }) {
       setError(result.message);
       return;
     }
+    await markChatReported(trade.id);
     setSubmitted(true);
   }
 
@@ -53,7 +55,7 @@ function ReportModal({ open, trade, reporterUid, onClose }) {
         ) : (
           <>
             <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "16px", fontWeight: 800, marginBottom: "6px" }}>Report an issue</p>
-            <p style={{ fontSize: "12.5px", color: "var(--muted)", marginBottom: "16px" }}>With {reportedName}, about your trade.</p>
+            <p style={{ fontSize: "12.5px", color: "var(--muted)", marginBottom: "16px" }}>With {reportedName}, about your trade. An admin will be able to read your chat with them.</p>
 
             <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "var(--muted)", marginBottom: "6px" }}>WHAT HAPPENED?</label>
             <select

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import TradeBadge from "./board/TradeBadge.jsx";
 
 const NAV_ITEMS = [
   {
@@ -33,7 +34,7 @@ function AppNav({ active }) {
               onClick={() => navigate(item.path)}
             >
               {item.icon}
-              {item.label}
+              {item.label}{item.key === "trades" && <TradeBadge />}
             </button>
           ))}
         </div>
@@ -48,7 +49,7 @@ function AppNav({ active }) {
               onClick={() => navigate(item.path)}
             >
               {item.icon}
-              {item.label}
+              {item.label}{item.key === "trades" && <TradeBadge />}
             </button>
           ))}
         </div>

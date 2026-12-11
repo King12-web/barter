@@ -2140,3 +2140,7 @@ footer .ft-green {
     height: 16px;
   }
 }
+/* Unread trade messages, on the Trades button in every nav bar. */
+.trade-badge { min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; background: #c2410c; color: #ffffff; font-size: 10.5px; font-weight: 800; line-height: 1; }
+.bd-dock button, .navbar .nav-item { position: relative; }
+.bd-dock .trade-badge, .navbar .nav-item .trade-badge { position: absolute; top: 3px; left: calc(50% + 6px); }

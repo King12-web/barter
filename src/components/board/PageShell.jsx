@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useSupportUnread } from "../../lib/useSupportUnread.js";
 import { SwapIcon, HomeIcon, ListIcon, UserIcon, BookmarkIcon, BellIcon } from "./Icons.jsx";
 import "../../board.css";
+import TradeBadge from "./TradeBadge.jsx";
 
 const NAV = [
   { key: "board", label: "Board", path: "/dashboard", Icon: HomeIcon },
@@ -29,7 +30,7 @@ function PageShell({ active, title, subtitle, uid, toast, children, after }) {
             <div className="bd-nav" role="navigation" aria-label="Main">
               {NAV.map(({ key, label, path, Icon }) => (
                 <button key={key} type="button" className={key === active ? "on" : ""} aria-current={key === active ? "page" : undefined} onClick={() => navigate(path)}>
-                  <Icon />{label}
+                  <Icon />{label}{key === "trades" && <TradeBadge />}
                 </button>
               ))}
             </div>
@@ -60,7 +61,7 @@ function PageShell({ active, title, subtitle, uid, toast, children, after }) {
         <div className="bd-dock" role="navigation" aria-label="Sections">
           {NAV.map(({ key, label, path, Icon }) => (
             <button key={key} type="button" className={key === active ? "on" : ""} aria-current={key === active ? "page" : undefined} onClick={() => navigate(path)}>
-              <Icon />{label}
+              <Icon />{label}{key === "trades" && <TradeBadge />}
             </button>
           ))}
         </div>

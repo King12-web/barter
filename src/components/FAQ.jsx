@@ -33,7 +33,7 @@ function FAQ() {
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
           </summary>
-          <p>Through WhatsApp, where you already chat. Your number stays private until you accept a trade; then both of you get a chat button. Nobody can see or search your number on your profile.</p>
+          <p>Through the chat inside Campus Barter. It opens once a trade is accepted, and only the two of you can see it, unless one of you reports it to an admin. You never need to share a phone number.</p>
         </details>
 
         <details name="faq" className="reveal">

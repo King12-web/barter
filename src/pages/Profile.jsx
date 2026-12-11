@@ -21,6 +21,7 @@ import BadgeIcon from "../components/board/BadgeIcon.jsx";
 import { text, list } from "../lib/safe.js";
 import "../board.css";
 import "../profile.css";
+import TradeBadge from "../components/board/TradeBadge.jsx";
 
 const NAV = [
   { key: "board", label: "Board", path: "/dashboard", Icon: HomeIcon },
@@ -29,7 +30,6 @@ const NAV = [
   { key: "profile", label: "Profile", path: "/profile", Icon: UserIcon },
 ];
 
-const NIGERIAN_NUMBER = /^(0[7-9][0-1]\d{8}|234[7-9][0-1]\d{8})$/;
 
 const MAX_SKILLS = 15;
 const MAX_SKILL_LENGTH = 40;
@@ -89,8 +89,6 @@ function Profile() {
   const [needs, setNeeds] = useState([]);
   const [offerDraft, setOfferDraft] = useState("");
   const [needDraft, setNeedDraft] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
-  const [waTouched, setWaTouched] = useState(false);
 
   const [saveError, setSaveError] = useState("");
   const [toast, setToast] = useState("");
@@ -108,7 +106,6 @@ function Profile() {
     setCurrentUser(fresh);
     setOffers(list(fresh.offers));
     setNeeds(list(fresh.needs));
-    setWhatsapp(text(fresh.whatsapp));
   }
 
   useEffect(() => {
@@ -155,13 +152,10 @@ function Profile() {
 
   const savedOffers = useMemo(() => list(currentUser?.offers), [currentUser]);
   const savedNeeds = useMemo(() => list(currentUser?.needs), [currentUser]);
-  const savedWhatsapp = text(currentUser?.whatsapp);
 
   const finalOffers = offerDraft.trim() && !offers.includes(cleanSkill(offerDraft)) && offers.length < MAX_SKILLS ? [...offers, cleanSkill(offerDraft)] : offers;
   const finalNeeds = needDraft.trim() && !needs.includes(cleanSkill(needDraft)) && needs.length < MAX_SKILLS ? [...needs, cleanSkill(needDraft)] : needs;
-  const digits = whatsapp.replace(/\D/g, "");
-  const phoneOk = NIGERIAN_NUMBER.test(digits);
-  const dirty = currentUser !== null && (!sameList(finalOffers, savedOffers) || !sameList(finalNeeds, savedNeeds) || digits !== savedWhatsapp.replace(/\D/g, ""));
+  const dirty = currentUser !== null && (!sameList(finalOffers, savedOffers) || !sameList(finalNeeds, savedNeeds));
   const suggestions = wanted.filter((skill) => !needs.includes(skill) && !offers.includes(skill)).slice(0, 3);
 
   async function handlePhotoChange(event) {
@@ -197,14 +191,9 @@ function Profile() {
       setSaveError("List at least one skill you offer.");
       return;
     }
-    if (!phoneOk) {
-      setWaTouched(true);
-      setSaveError("Enter a real Nigerian mobile number (e.g. 08012345678).");
-      return;
-    }
 
     setSaving(true);
-    const updates = { offers: finalOffers, needs: finalNeeds, whatsapp: digits };
+    const updates = { offers: finalOffers, needs: finalNeeds };
     const result = await saveProfile(currentUser.uid, updates);
     setSaving(false);
 
@@ -226,10 +215,8 @@ function Profile() {
   function handleDiscard() {
     setOffers(savedOffers);
     setNeeds(savedNeeds);
-    setWhatsapp(savedWhatsapp);
     setOfferDraft("");
     setNeedDraft("");
-    setWaTouched(false);
     setSaveError("");
   }
 
@@ -241,7 +228,6 @@ function Profile() {
   }
 
   const name = text(currentUser?.name, "Student");
-  const showPhoneError = (waTouched || saveError.startsWith("Enter a real")) && !phoneOk && whatsapp !== "";
 
   return (
     <div className="dash-shell bd pf">
@@ -256,7 +242,7 @@ function Profile() {
             <div className="bd-nav" role="navigation" aria-label="Main">
               {NAV.map(({ key, label, path, Icon }) => (
                 <button key={key} type="button" className={key === "profile" ? "on" : ""} aria-current={key === "profile" ? "page" : undefined} onClick={() => navigate(path)}>
-                  <Icon />{label}
+                  <Icon />{label}{key === "trades" && <TradeBadge />}
                 </button>
               ))}
             </div>
@@ -342,18 +328,6 @@ function Profile() {
                   )}
                 </section>
 
-                <section className="pf-card">
-                  <h2>WhatsApp number</h2>
-                  <label className={"pf-field" + (showPhoneError ? " bad" : "")}>
-                    <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
-                    <input type="tel" aria-label="WhatsApp number" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} onBlur={() => setWaTouched(true)} />
-                  </label>
-                  {showPhoneError && <p className="pf-err" role="alert">Enter a real Nigerian mobile number, like 08012345678.</p>}
-                  <div className="pf-lock">
-                    <svg className="bd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                    <span>Private. Only shared with a student once you both accept a trade.</span>
-                  </div>
-                </section>
               </div>
 
               <aside className="pf-col pf-side">
@@ -370,7 +344,7 @@ function Profile() {
                     <div><p className="pf-lab">OFFERS</p><div className="pf-pills">{finalOffers.map((s) => <span className="g" key={s}>{s}</span>)}{finalOffers.length === 0 && <em>Nothing yet</em>}</div></div>
                     <div><p className="pf-lab">NEEDS</p><div className="pf-pills">{finalNeeds.map((s) => <span className="o" key={s}>{s}</span>)}{finalNeeds.length === 0 && <em>Nothing yet</em>}</div></div>
                   </div>
-                  <p className="bd-muted">Your email and WhatsApp number are never shown here.</p>
+                  <p className="bd-muted">Your email is never shown here.</p>
                 </section>
 
                 <section className="pf-card">
@@ -423,7 +397,7 @@ function Profile() {
         <div className="bd-dock" role="navigation" aria-label="Sections">
           {NAV.map(({ key, label, path, Icon }) => (
             <button key={key} type="button" className={key === "profile" ? "on" : ""} aria-current={key === "profile" ? "page" : undefined} onClick={() => navigate(path)}>
-              <Icon />{label}
+              <Icon />{label}{key === "trades" && <TradeBadge />}
             </button>
           ))}
         </div>

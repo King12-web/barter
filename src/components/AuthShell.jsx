@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import "../auth.css";
+import Brand from "./Brand.jsx";
 
 /* The shared frame for Sign in and Join: a navy brand panel on the
    left (a compact header on phones) and the form on the right. */
@@ -10,8 +11,7 @@ export function AuthShell({ alt, pitch, panelExtra, safe = true, children }) {
         <section className="au-panel">
           <svg className="au-lines" viewBox="0 0 520 320" aria-hidden="true"><path d="M10 200 Q130 40 260 120 T510 90" /><path d="M10 255 Q150 100 280 175 T515 150" /><path d="M10 310 Q170 160 300 230 T520 210" /></svg>
           <Link className="au-logo" to="/" aria-label="Campus Barter home">
-            <span className="au-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg></span>
-            <span className="au-brand">Campus <span>Barter</span></span>
+            <Brand />
           </Link>
           <div className="au-pitch">
             {pitch}

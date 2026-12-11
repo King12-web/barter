@@ -22,6 +22,7 @@ import { text, list } from "../lib/safe.js";
 import "../board.css";
 import "../profile.css";
 import TradeBadge from "../components/board/TradeBadge.jsx";
+import Brand from "../components/Brand.jsx";
 
 const NAV = [
   { key: "board", label: "Board", path: "/dashboard", Icon: HomeIcon },
@@ -236,8 +237,7 @@ function Profile() {
         <header className="bd-top">
           <div className="bd-in bd-bar">
             <div className="bd-logo">
-              <span className="bd-mark"><SwapIcon /></span>
-              <p className="bd-brand">Campus <span>Barter</span></p>
+              <Brand />
             </div>
             <div className="bd-nav" role="navigation" aria-label="Main">
               {NAV.map(({ key, label, path, Icon }) => (

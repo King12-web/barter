@@ -3,6 +3,7 @@ import { useSupportUnread } from "../../lib/useSupportUnread.js";
 import { SwapIcon, HomeIcon, ListIcon, UserIcon, BookmarkIcon, BellIcon } from "./Icons.jsx";
 import "../../board.css";
 import TradeBadge from "./TradeBadge.jsx";
+import Brand from "../Brand.jsx";
 
 const NAV = [
   { key: "board", label: "Board", path: "/dashboard", Icon: HomeIcon },
@@ -24,8 +25,7 @@ function PageShell({ active, title, subtitle, uid, toast, children, after }) {
         <header className="bd-top">
           <div className="bd-in bd-bar">
             <div className="bd-logo">
-              <span className="bd-mark"><SwapIcon /></span>
-              <p className="bd-brand">Campus <span>Barter</span></p>
+              <Brand />
             </div>
             <div className="bd-nav" role="navigation" aria-label="Main">
               {NAV.map(({ key, label, path, Icon }) => (

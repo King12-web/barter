@@ -8,6 +8,7 @@ import { subscribeThreads } from "../../lib/support.js";
 import { waitForUser } from "../../lib/authHeader.js";
 import { text } from "../../lib/safe.js";
 import "../../admin.css";
+import Brand from "../../components/Brand.jsx";
 
 /* `short` and `icon` are used by the bottom tab bar on phones. */
 const LINKS = [
@@ -98,12 +99,12 @@ function AdminLayout() {
   return (
     <div className="admin">
       <header className="admin-topbar">
-        <p className="admin-brand">Campus <span>Barter</span><small>ADMIN</small></p>
+        <p className="admin-brand"><Brand /><small>ADMIN</small></p>
         <Link to="/dashboard">Back to board</Link>
       </header>
 
       <nav className="admin-nav" aria-label="Admin">
-        <p className="admin-brand">Campus <span>Barter</span><small>ADMIN</small></p>
+        <p className="admin-brand"><Brand /><small>ADMIN</small></p>
         {LINKS.map((link) => (
           <NavLink key={link.to} to={link.to} end={link.end} aria-label={link.label}>
             <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{link.icon}</svg>

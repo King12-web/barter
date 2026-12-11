@@ -1,0 +1,8 @@
+/* The logo. Size it with font-size on .lockup; the mark follows. */
+.lockup { display: inline-flex; align-items: center; gap: 0.5em; font-size: 18px; line-height: 1; white-space: nowrap; }
+.lockup .brand-loop { width: 2.55em; height: 1.7em; flex-shrink: 0; fill: none; }
+.lockup-word { font-family: "Sora", "DM Sans", sans-serif; font-weight: 800; letter-spacing: -0.035em; }
+.lockup-word > span { font-weight: 600; color: #8fbcff; }
+
+@media (max-width: 760px) { .lockup { font-size: 16px; } }
+@media (max-width: 360px) { .bd-top .lockup-word { display: none; } }

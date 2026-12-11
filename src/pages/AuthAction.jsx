@@ -8,6 +8,7 @@ import Loading from "../components/Loading.jsx";
 import ActionButton from "../components/ActionButton.jsx";
 import PasswordMeter from "../components/PasswordMeter.jsx";
 import { checkPassword } from "../lib/password.js";
+import Brand from "../components/Brand.jsx";
 
 function AuthAction() {
   useEffect(() => { document.title = "Verify | Campus Barter"; }, []);
@@ -75,10 +76,7 @@ function AuthAction() {
       <header className="topbar">
         <div className="topbar-inner">
           <Link className="brand" to="/">
-            <span className="mark">
-              <svg className="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
-            </span>
-            <span className="brand-name">Campus <span>Barter</span></span>
+            <Brand />
           </Link>
         </div>
       </header>

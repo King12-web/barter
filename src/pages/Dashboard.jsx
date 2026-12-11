@@ -21,6 +21,7 @@ import {
 } from "../components/board/Icons.jsx";
 import "../board.css";
 import TradeBadge from "../components/board/TradeBadge.jsx";
+import Brand from "../components/Brand.jsx";
 
 const IN_PERSON = [
   "laptop repair", "phone repair", "haircut", "barbing",
@@ -275,8 +276,7 @@ function Dashboard() {
         <header className="bd-top">
           <div className="bd-in bd-bar">
             <div className="bd-logo">
-              <span className="bd-mark"><SwapIcon /></span>
-              <p className="bd-brand">Campus <span>Barter</span></p>
+              <Brand />
             </div>
 
             <div className="bd-nav" role="navigation" aria-label="Main">
